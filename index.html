@@ -25,7 +25,6 @@
             justify-content: center;
             align-items: center;
         }
-        /* Wrapper Game Horizontal 16:9 Ratio Presisi */
         #game-viewport {
             position: relative;
             aspect-ratio: 16 / 9;
@@ -40,7 +39,6 @@
             border: 1px solid rgba(148, 163, 184, 0.2);
             border-radius: 8px;
         }
-        /* Mode Paksa Horizontal 16:9 jika layar HP berdiri (Portrait) */
         #game-viewport.force-horizontal {
             aspect-ratio: 16 / 9;
             width: min(100vh, calc(100vw * 16 / 9));
@@ -55,7 +53,6 @@
             object-fit: contain;
             display: block;
         }
-        /* Tombol ESC Kecil di Atas */
         .top-utility-bar {
             position: absolute;
             top: 10px;
@@ -90,7 +87,6 @@
             border-color: #f97316;
             color: #ffffff;
         }
-        /* Modal Menu ESC (Pause) */
         .esc-modal-overlay {
             position: absolute;
             inset: 0;
@@ -163,7 +159,6 @@
         .esc-btn.primary:hover {
             background: linear-gradient(135deg, #f97316, #ef4444);
         }
-        /* Analog Virtual Kiri Bawah (Diperkecil) */
         .hud-left-analog {
             position: absolute;
             bottom: 14px;
@@ -223,7 +218,6 @@
             letter-spacing: 0.8px;
             text-shadow: 0 1px 2px rgba(0,0,0,0.9);
         }
-        /* Cluster Tombol Skill Kanan Bawah (Diperkecil) */
         .hud-right-skills {
             position: absolute;
             bottom: 14px;
@@ -272,16 +266,13 @@
 <body>
 
     <div id="game-viewport">
-        <!-- Kanvas Widescreen 16:9 HD (1280x720) -->
         <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
-        <!-- Tombol Menu ESC Kecil di Atas -->
         <div class="top-utility-bar">
             <button class="btn-util" onclick="toggleEscMenu()">⎋ ESC / MENU</button>
             <button class="btn-util" id="btnHorizontal" onclick="toggleHorizontalMode()">📱 16:9</button>
         </div>
 
-        <!-- Modal Menu ESC (Dapat dibuka dengan tombol ESC Keyboard atau klik tombol di atas) -->
         <div id="escModal" class="esc-modal-overlay">
             <div class="esc-modal-card">
                 <h2 class="esc-modal-title">🦅 MENU PAUSE (ESC)</h2>
@@ -314,7 +305,6 @@
             </div>
         </div>
 
-        <!-- Analog Joystick Virtual (Kiri Bawah) -->
         <div class="hud-left-analog">
             <div id="analogBase" class="analog-base">
                 <span class="analog-dir-label analog-dir-up">▲ LOMPAT</span>
@@ -326,7 +316,6 @@
             <span class="analog-caption">ANALOG GERAK</span>
         </div>
 
-        <!-- Tombol Skill Saja (Kanan Bawah - Tombol Lari/Lompat/Tunduk Dihapus) -->
         <div class="hud-right-skills">
             <button class="btn-skill" onclick="setAction('skill1')">
                 <span>🔥 SKILL 1</span>
@@ -352,17 +341,11 @@
         const ctx = canvas.getContext('2d');
         const gameViewport = document.getElementById('game-viewport');
 
-        // Ukuran Dunia yang Diperluas (6000m) dengan Rasio 16:9 (1280x720)
         const WORLD_WIDTH = 6000;
         const FLOOR_Y = 565;
 
-        // Kamera mengikuti Stickman
-        const camera = {
-            x: 0,
-            y: 0
-        };
+        const camera = { x: 0, y: 0 };
 
-        // Mode Horizontal (Landscape) & Rotasi Layar
         let isForcedHorizontal = false;
         window.toggleHorizontalMode = async function() {
             try {
@@ -374,35 +357,31 @@
                     return;
                 }
             } catch (err) {
-                // Fallback ke rotasi CSS jika browser tidak mendukung lock orientation
+                // Fallback ke rotasi CSS
             }
             isForcedHorizontal = !isForcedHorizontal;
             gameViewport.classList.toggle('force-horizontal', isForcedHorizontal);
         };
 
-        // Warna Utama
         const FIRE_YELLOW = '#fde047';
         const FIRE_ORANGE = '#f97316';
         const FIRE_RED = '#dc2626';
         const STICKMAN_COLOR = '#f8fafc';
-        const DUMMY_JOINT_COLOR = '#fb923c';
-        const DUMMY_BODY_FILL = '#334155';
 
-        // State & Koleksi Objek
         let currentState = 'idle';
         let stateTimer = 0;
-        let activeSkills = []; // Antrian skill aktif agar semua skill bisa di-combo bersamaan
-        let skillComboChain = []; // Riwayat rangkaian combo skill
+        let activeUltimates = [];
+        let skillComboChain = [];
         let skillComboTimer = 0;
         let isPaused = false;
         let screenShake = 0;
+        let frameCount = 0;
         let particles = [];
         let projectiles = [];
         let effects = [];
         let damageTexts = [];
         let enemies = [];
 
-        // Fungsi Buka/Tutup Menu ESC
         const escModal = document.getElementById('escModal');
         window.toggleEscMenu = function() {
             isPaused = !isPaused;
@@ -415,7 +394,6 @@
             }
         };
 
-        // Karakter Utama (Tinggi ~150px, BaseY = FLOOR_Y - 15)
         const character = {
             x: 260,
             y: FLOOR_Y - 15,
@@ -423,15 +401,15 @@
             vx: 0,
             vy: 0,
             speed: 5.6,
-            facing: 1, // 1 = kanan, -1 = kiri
+            facing: 1,
             isAirborne: false,
             isCrouching: false,
-            isRiding: false, // Status menaiki Phoenix (bisa pakai semua skill sambil terbang)
+            isRiding: false,
             hp: 1000,
             maxHp: 1000,
-            displayHp: 1000,
             hitFlash: 0,
-            deathAngle: 0
+            deathAngle: 0,
+            walkCycle: 0
         };
 
         function updateRideButtonUI() {
@@ -449,7 +427,6 @@
             }
         }
 
-        // Target Dummy Latihan Interaktif
         const targetDummy = {
             x: 680,
             y: FLOOR_Y,
@@ -465,21 +442,32 @@
             regenDelay: 0
         };
 
-        // --- Input Keyboard & Analog ---
-        const keys = {
-            left: false,
-            right: false,
-            down: false
+        window.resetDummy = function() {
+            targetDummy.hp = targetDummy.maxHp;
+            targetDummy.angle = 0;
+            targetDummy.angularVel = 0;
+            targetDummy.hitFlash = 0;
+            targetDummy.burningTimer = 0;
+            targetDummy.totalDamage = 0;
+            targetDummy.comboCount = 0;
+            targetDummy.comboTimer = 0;
+            targetDummy.regenDelay = 0;
+            character.x = 260;
+            character.y = character.baseY;
+            character.vy = 0;
+            character.isAirborne = false;
+            character.hp = character.maxHp;
+            if (currentState === 'dead') {
+                currentState = 'idle';
+                character.deathAngle = 0;
+            }
+            initEnemies();
+            damageTexts.push(new DamageText(character.x, character.y - 160, 'ARENA RESET!', true));
         };
 
-        const analogInput = {
-            active: false,
-            nx: 0,
-            ny: 0,
-            jumpLock: false
-        };
+        const keys = { left: false, right: false, down: false };
+        const analogInput = { active: false, nx: 0, ny: 0, jumpLock: false };
 
-        // Setup Keyboard
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -492,20 +480,11 @@
             if (key === 'a' || e.key === 'ArrowLeft') {
                 keys.left = true;
                 character.facing = -1;
-                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
-                    currentState = 'run';
-                }
             } else if (key === 'd' || e.key === 'ArrowRight') {
                 keys.right = true;
                 character.facing = 1;
-                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
-                    currentState = 'run';
-                }
             } else if (key === 's' || e.key === 'ArrowDown') {
                 keys.down = true;
-                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
-                    currentState = 'crouch';
-                }
             } else if (key === 'w' || e.key === 'ArrowUp' || e.key === ' ') {
                 if (!character.isAirborne && !character.isRiding) {
                     setAction('jump');
@@ -518,25 +497,8 @@
             if (key === 'a' || e.key === 'ArrowLeft') keys.left = false;
             if (key === 'd' || e.key === 'ArrowRight') keys.right = false;
             if (key === 's' || e.key === 'ArrowDown') keys.down = false;
-
-            if (currentState === 'dead') return;
-
-            if (!analogInput.active && !character.isAirborne && !character.isRiding && ['run', 'crouch'].includes(currentState)) {
-                if (keys.left) {
-                    character.facing = -1;
-                    currentState = 'run';
-                } else if (keys.right) {
-                    character.facing = 1;
-                    currentState = 'run';
-                } else if (keys.down) {
-                    currentState = 'crouch';
-                } else {
-                    currentState = 'idle';
-                }
-            }
         });
 
-        // Setup Analog Joystick Virtual
         const analogBase = document.getElementById('analogBase');
         const analogKnob = document.getElementById('analogKnob');
         const maxAnalogDist = 29;
@@ -546,14 +508,13 @@
             const rect = analogBase.getBoundingClientRect();
             const centerX = rect.left + rect.width / 2;
             const centerY = rect.top + rect.height / 2;
-            let rawDx = clientX - centerX;
-            let rawDy = clientY - centerY;
+            const rawDx = clientX - centerX;
+            const rawDy = clientY - centerY;
 
             let dx = isForcedHorizontal ? rawDy : rawDx;
             let dy = isForcedHorizontal ? -rawDx : rawDy;
 
             const dist = Math.hypot(dx, dy);
-
             if (dist > maxAnalogDist) {
                 dx = (dx / dist) * maxAnalogDist;
                 dy = (dy / dist) * maxAnalogDist;
@@ -565,17 +526,6 @@
 
             if (Math.abs(analogInput.nx) > 0.22) {
                 character.facing = analogInput.nx > 0 ? 1 : -1;
-                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
-                    currentState = analogInput.ny > 0.65 ? 'crouch' : 'run';
-                }
-            } else {
-                if (!keys.left && !keys.right && !character.isAirborne && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
-                    if (character.isRiding) {
-                        currentState = 'ride';
-                    } else {
-                        currentState = (analogInput.ny > 0.65 || keys.down) ? 'crouch' : 'idle';
-                    }
-                }
             }
 
             if (analogInput.ny < -0.65 && !analogInput.jumpLock && !character.isAirborne && !character.isRiding) {
@@ -592,9 +542,6 @@
             analogInput.ny = 0;
             analogInput.jumpLock = false;
             analogKnob.style.transform = `translate(0px, 0px)`;
-            if (!keys.left && !keys.right && !keys.down && (currentState === 'run' || currentState === 'crouch')) {
-                currentState = character.isRiding ? 'ride' : 'idle';
-            }
         }
 
         analogBase.addEventListener('pointerdown', (e) => {
@@ -609,7 +556,6 @@
         analogBase.addEventListener('pointerup', resetAnalog);
         analogBase.addEventListener('pointercancel', resetAnalog);
 
-        // --- Inisialisasi Tumbuh-tumbuhan & Pokok di Hutan Luas ---
         const worldEnvironment = {
             trees: [],
             bushes: [],
@@ -669,7 +615,6 @@
         }
         initWorldEnvironment();
 
-        // --- Partikel & Teks Damage ---
         class Particle {
             constructor(x, y, vx, vy, size, life, color) {
                 this.x = x;
@@ -743,7 +688,6 @@
             ));
         }
 
-        // --- Fungsi Hit pada Target Dummy ---
         function hitTargetDummy(dmg, impulse, isCrit = false) {
             targetDummy.hp = Math.max(0, targetDummy.hp - dmg);
             targetDummy.angularVel += impulse;
@@ -777,7 +721,6 @@
             }
         }
 
-        // --- Fungsi Pemicu Animasi Mati Pemain ---
         function triggerPlayerDeath() {
             if (currentState === 'dead') return;
             character.hp = 0;
@@ -799,7 +742,6 @@
             }
         }
 
-        // --- Kelas Musuh Aktif (Musuh Biasa & Gergasi Hutan) ---
         class Enemy {
             constructor(x, level = 1, isGiant = false) {
                 this.x = x;
@@ -1195,7 +1137,6 @@
             }
         };
 
-        // --- Efek Ledakan Kawasan Sekitar Skill 2 (Jumbo AoE) ---
         class ShockwaveEffect {
             constructor(x, y, maxRadius) {
                 this.x = x;
@@ -1349,7 +1290,6 @@
             }
         }
 
-        // --- Kelas Proyektil Bola Api (Skill 1 & Skill 2 Jumbo) ---
         class Projectile {
             constructor(x, y, vx, vy, type) {
                 this.x = x;
@@ -1527,14 +1467,13 @@
             }
         }
 
-        // --- Kelas Skill 3: Ultimate Phoenix (Serangan Beruntun 7x Combo hingga KO) ---
         class UltimatePhoenix {
             constructor(facing = 1) {
                 this.facing = facing;
                 this.targetEntity = targetDummy;
                 let minDistance = Math.abs(targetDummy.x - character.x);
                 for (const enemy of enemies) {
-                    if (enemy.alive) {
+                    if (enemy.alive && enemy.dyingTimer === 0) {
                         const d = Math.abs(enemy.x - character.x);
                         if (d < minDistance) {
                             minDistance = d;
@@ -1566,9 +1505,19 @@
             }
 
             update() {
-                if (!this.active) return;
+                for (let i = this.slashTrails.length - 1; i >= 0; i--) {
+                    this.slashTrails[i].life--;
+                    if (this.slashTrails[i].life <= 0) {
+                        this.slashTrails.splice(i, 1);
+                    }
+                }
 
-                if (this.targetEntity && this.targetEntity.x) {
+                if (!this.active) {
+                    if (this.slashTrails.length === 0) return;
+                    return;
+                }
+
+                if (this.targetEntity && typeof this.targetEntity.x === 'number') {
                     this.tx = this.targetEntity.x;
                 }
 
@@ -1577,8 +1526,8 @@
 
                 const prevX = this.x;
                 const prevY = this.y;
-                this.x = currentStrike.sx + (currentStrike.ex - currentStrike.sx) * this.strikeProgress;
-                this.y = currentStrike.sy + (currentStrike.ey - currentStrike.sy) * this.strikeProgress;
+                this.x = currentStrike.sx + (currentStrike.ex - currentStrike.sx) * Math.min(1, this.strikeProgress);
+                this.y = currentStrike.sy + (currentStrike.ey - currentStrike.sy) * Math.min(1, this.strikeProgress);
                 this.angle = Math.atan2(this.y - prevY, this.x - prevX);
 
                 for (let i = 0; i < 4; i++) {
@@ -1622,6 +1571,8 @@
                             }
                         }
 
+                        effects.push(new ShockwaveEffect(this.tx, FLOOR_Y, 175));
+
                         for (let i = 0; i < 110; i++) {
                             const c = Math.random() > 0.5 ? FIRE_RED : (Math.random() > 0.5 ? FIRE_ORANGE : FIRE_YELLOW);
                             particles.push(new Particle(
@@ -1640,4 +1591,575 @@
                                 Math.max(1, targetDummy.hp - 350),
                                 360 + Math.floor(Math.random() * 45)
                             );
-                            hitTargetDummy(chunkDm
+                            hitTargetDummy(chunkDmg, 0.25 * impactDir, false);
+                        } else if (this.targetEntity && this.targetEntity.alive) {
+                            const chunkDmg = Math.min(
+                                Math.max(1, this.targetEntity.hp - 350),
+                                360 + Math.floor(Math.random() * 45)
+                            );
+                            this.targetEntity.takeDamage(chunkDmg, 8 * impactDir, false);
+                        }
+                    }
+                }
+
+                if (this.strikeProgress >= 1) {
+                    this.strikeIndex++;
+                    this.strikeProgress = 0;
+                    this.hasHitThisStrike = false;
+                    if (this.strikeIndex >= this.strikes.length) {
+                        this.active = false;
+                    }
+                }
+            }
+
+            draw(ctx) {
+                for (const trail of this.slashTrails) {
+                    const alpha = Math.max(0, trail.life / trail.maxLife);
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.strokeStyle = FIRE_YELLOW;
+                    ctx.lineWidth = 10 * alpha;
+                    ctx.lineCap = 'round';
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = FIRE_ORANGE;
+                    ctx.beginPath();
+                    ctx.moveTo(trail.sx, trail.sy);
+                    ctx.lineTo(trail.ex, trail.ey);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (!this.active) return;
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                ctx.shadowBlur = 28;
+                ctx.shadowColor = FIRE_ORANGE;
+
+                // Sayap & tubuh Phoenix api
+                ctx.fillStyle = FIRE_RED;
+                ctx.beginPath();
+                ctx.moveTo(-48, 0);
+                ctx.quadraticCurveTo(-15, -42, 24, -10);
+                ctx.lineTo(44, 0);
+                ctx.lineTo(24, 10);
+                ctx.quadraticCurveTo(-15, 42, -48, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = FIRE_ORANGE;
+                ctx.beginPath();
+                ctx.moveTo(-34, 0);
+                ctx.quadraticCurveTo(-8, -26, 20, -6);
+                ctx.lineTo(38, 0);
+                ctx.lineTo(20, 6);
+                ctx.quadraticCurveTo(-8, 26, -34, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = FIRE_YELLOW;
+                ctx.beginPath();
+                ctx.ellipse(8, 0, 18, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        window.setAction = function(action) {
+            if (isPaused || currentState === 'dead') return;
+
+            if (action === 'jump') {
+                if (!character.isAirborne && !character.isRiding) {
+                    character.vy = -14.5;
+                    character.isAirborne = true;
+                    currentState = 'jump';
+                }
+                return;
+            }
+
+            if (action === 'skill1') {
+                skillComboChain.push('S1');
+                skillComboTimer = 90;
+                const dir = character.facing;
+                const originX = character.x + dir * 24;
+                const originY = character.y - 68;
+                projectiles.push(new Projectile(originX, originY - 12, dir * 13, -1.2, 'normal'));
+                projectiles.push(new Projectile(originX, originY, dir * 14, 0, 'normal'));
+                projectiles.push(new Projectile(originX, originY + 12, dir * 13, 1.2, 'normal'));
+                if (!character.isRiding) {
+                    currentState = 'skill1';
+                    stateTimer = 18;
+                }
+                return;
+            }
+
+            if (action === 'skill2') {
+                skillComboChain.push('S2');
+                skillComboTimer = 90;
+                const dir = character.facing;
+                const originX = character.x + dir * 32;
+                const originY = character.y - 72;
+                projectiles.push(new Projectile(originX, originY, dir * 11.5, -0.4, 'jumbo'));
+                screenShake = Math.max(screenShake, 8);
+                if (!character.isRiding) {
+                    currentState = 'skill2';
+                    stateTimer = 26;
+                }
+                return;
+            }
+
+            if (action === 'skill3') {
+                skillComboChain.push('S3');
+                skillComboTimer = 90;
+                activeUltimates.push(new UltimatePhoenix(character.facing));
+                if (!character.isRiding) {
+                    currentState = 'skill3';
+                    stateTimer = 65;
+                }
+                return;
+            }
+
+            if (action === 'skill4') {
+                skillComboChain.push('S4');
+                skillComboTimer = 90;
+                character.isRiding = !character.isRiding;
+                if (character.isRiding) {
+                    character.isAirborne = true;
+                    character.vy = 0;
+                    character.y = Math.min(character.y, FLOOR_Y - 135);
+                    currentState = 'ride';
+                    damageTexts.push(new DamageText(character.x, character.y - 90, '🔥 PHOENIX RIDE!', true));
+                } else {
+                    currentState = 'idle';
+                    damageTexts.push(new DamageText(character.x, character.y - 120, 'TURUN', false));
+                }
+                updateRideButtonUI();
+            }
+        };
+
+        function update() {
+            if (isPaused) return;
+            frameCount++;
+
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - 1.2);
+            }
+
+            if (skillComboTimer > 0) {
+                skillComboTimer--;
+                if (skillComboTimer <= 0) {
+                    skillComboChain = [];
+                }
+            }
+
+            if (currentState === 'dead') {
+                stateTimer++;
+                character.deathAngle = Math.min(Math.PI / 2, character.deathAngle + 0.07);
+                if (stateTimer > 130) {
+                    character.hp = character.maxHp;
+                    character.deathAngle = 0;
+                    currentState = 'idle';
+                    stateTimer = 0;
+                    damageTexts.push(new DamageText(character.x, character.y - 150, '🔥 BANGKIT KEMBALI!', true));
+                }
+            } else {
+                let moveX = 0;
+                if (keys.left) moveX -= 1;
+                if (keys.right) moveX += 1;
+                if (analogInput.active && Math.abs(analogInput.nx) > 0.18) {
+                    moveX = analogInput.nx;
+                }
+
+                if (Math.abs(moveX) > 0.05) {
+                    character.facing = moveX > 0 ? 1 : -1;
+                    character.x += moveX * character.speed;
+                    character.walkCycle += 0.22 * Math.abs(moveX);
+                }
+
+                character.x = Math.max(60, Math.min(WORLD_WIDTH - 60, character.x));
+
+                if (character.isRiding) {
+                    const hoverY = FLOOR_Y - 135 + Math.sin(frameCount * 0.08) * 14;
+                    let verticalAdjust = 0;
+                    if (keys.down) verticalAdjust += 3.5;
+                    if (analogInput.active && Math.abs(analogInput.ny) > 0.25) {
+                        verticalAdjust += analogInput.ny * 4.5;
+                    }
+                    character.y = Math.max(150, Math.min(character.baseY - 40, character.y + (hoverY - character.y) * 0.12 + verticalAdjust));
+                    if (frameCount % 2 === 0) {
+                        spawnFireParticle(character.x - character.facing * 22, character.y + 18, -character.facing * 2, 1.5, 11);
+                    }
+                } else {
+                    if (character.isAirborne) {
+                        character.y += character.vy;
+                        character.vy += 0.65;
+                        if (character.y >= character.baseY) {
+                            character.y = character.baseY;
+                            character.vy = 0;
+                            character.isAirborne = false;
+                        }
+                    } else {
+                        character.y = character.baseY;
+                    }
+                }
+
+                if (character.hitFlash > 0) character.hitFlash--;
+
+                if (stateTimer > 0) {
+                    stateTimer--;
+                } else if (!character.isRiding && !character.isAirborne) {
+                    if (keys.down || (analogInput.active && analogInput.ny > 0.65)) {
+                        currentState = 'crouch';
+                    } else if (Math.abs(moveX) > 0.05) {
+                        currentState = 'run';
+                    } else {
+                        currentState = 'idle';
+                    }
+                } else if (character.isRiding) {
+                    currentState = 'ride';
+                }
+            }
+
+            if (targetDummy.hitFlash > 0) targetDummy.hitFlash--;
+            if (targetDummy.burningTimer > 0) {
+                targetDummy.burningTimer--;
+                if (frameCount % 4 === 0) {
+                    spawnFireParticle(
+                        targetDummy.x + (Math.random() - 0.5) * 28,
+                        targetDummy.y - 40 - Math.random() * 70,
+                        (Math.random() - 0.5) * 1.5,
+                        -1.5 - Math.random() * 2,
+                        7
+                    );
+                }
+            }
+            if (targetDummy.comboTimer > 0) {
+                targetDummy.comboTimer--;
+                if (targetDummy.comboTimer <= 0) {
+                    targetDummy.comboCount = 0;
+                }
+            }
+            if (targetDummy.hp === 0 && targetDummy.regenDelay > 0) {
+                targetDummy.regenDelay--;
+                if (targetDummy.regenDelay <= 0) {
+                    targetDummy.hp = targetDummy.maxHp;
+                    damageTexts.push(new DamageText(targetDummy.x, targetDummy.y - 150, 'DUMMY PULIH!', true));
+                }
+            }
+            const springForce = -0.045 * targetDummy.angle;
+            targetDummy.angularVel = (targetDummy.angularVel + springForce) * 0.88;
+            targetDummy.angle += targetDummy.angularVel;
+
+            for (const enemy of enemies) {
+                enemy.update(frameCount);
+            }
+
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                projectiles[i].update();
+                if (!projectiles[i].active) projectiles.splice(i, 1);
+            }
+
+            for (let i = activeUltimates.length - 1; i >= 0; i--) {
+                activeUltimates[i].update();
+                if (!activeUltimates[i].active && activeUltimates[i].slashTrails.length === 0) {
+                    activeUltimates.splice(i, 1);
+                }
+            }
+
+            for (let i = effects.length - 1; i >= 0; i--) {
+                effects[i].update();
+                if (!effects[i].active) effects.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = damageTexts.length - 1; i >= 0; i--) {
+                damageTexts[i].update();
+                if (damageTexts[i].life <= 0) damageTexts.splice(i, 1);
+            }
+
+            const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, character.x - canvas.width * 0.36));
+            camera.x += (targetCamX - camera.x) * 0.12;
+        }
+
+        function drawEnvironment(ctx) {
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+            skyGrad.addColorStop(0, '#050811');
+            skyGrad.addColorStop(0.6, '#0f172a');
+            skyGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(camera.x, 0, canvas.width, FLOOR_Y);
+
+            ctx.save();
+            for (const tree of worldEnvironment.trees) {
+                if (tree.x < camera.x - 140 || tree.x > camera.x + canvas.width + 140) continue;
+                const sway = Math.sin(frameCount * 0.02 + tree.swayPhase) * 3;
+                ctx.fillStyle = '#271a14';
+                ctx.fillRect(tree.x - tree.trunkWidth / 2, FLOOR_Y - tree.height, tree.trunkWidth, tree.height);
+
+                ctx.fillStyle = tree.type === 'oak' ? '#14532d' : '#064e3b';
+                ctx.beginPath();
+                if (tree.type === 'oak') {
+                    ctx.arc(tree.x + sway, FLOOR_Y - tree.height, 44, 0, Math.PI * 2);
+                    ctx.arc(tree.x - 28 + sway, FLOOR_Y - tree.height + 12, 32, 0, Math.PI * 2);
+                    ctx.arc(tree.x + 28 + sway, FLOOR_Y - tree.height + 12, 32, 0, Math.PI * 2);
+                } else {
+                    ctx.moveTo(tree.x + sway, FLOOR_Y - tree.height - 45);
+                    ctx.lineTo(tree.x - 42 + sway, FLOOR_Y - tree.height + 35);
+                    ctx.lineTo(tree.x + 42 + sway, FLOOR_Y - tree.height + 35);
+                    ctx.closePath();
+                }
+                ctx.fill();
+            }
+
+            for (const bush of worldEnvironment.bushes) {
+                if (bush.x < camera.x - 60 || bush.x > camera.x + canvas.width + 60) continue;
+                ctx.fillStyle = '#166534';
+                ctx.beginPath();
+                ctx.arc(bush.x, FLOOR_Y - 4, bush.radius, Math.PI, 0);
+                ctx.fill();
+                if (bush.hasFlowers) {
+                    ctx.fillStyle = bush.flowerColor;
+                    ctx.beginPath();
+                    ctx.arc(bush.x - 6, FLOOR_Y - 12, 3, 0, Math.PI * 2);
+                    ctx.arc(bush.x + 7, FLOOR_Y - 10, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            for (const rock of worldEnvironment.rocks) {
+                if (rock.x < camera.x - 50 || rock.x > camera.x + canvas.width + 50) continue;
+                ctx.fillStyle = '#475569';
+                ctx.beginPath();
+                ctx.ellipse(rock.x, FLOOR_Y + 2, rock.w / 2, rock.h / 2, 0, Math.PI, 0);
+                ctx.fill();
+            }
+
+            ctx.strokeStyle = '#22c55e';
+            ctx.lineWidth = 2;
+            for (const tuft of worldEnvironment.grassTufts) {
+                if (tuft.x < camera.x - 20 || tuft.x > camera.x + canvas.width + 20) continue;
+                ctx.beginPath();
+                ctx.moveTo(tuft.x, FLOOR_Y);
+                ctx.lineTo(tuft.x - 4, FLOOR_Y - tuft.height);
+                ctx.moveTo(tuft.x, FLOOR_Y);
+                ctx.lineTo(tuft.x + 4, FLOOR_Y - tuft.height * 0.85);
+                ctx.stroke();
+            }
+
+            for (const ff of worldEnvironment.fireflies) {
+                const fx = ff.x + Math.sin(frameCount * 0.02 * ff.speed + ff.phase) * 20;
+                const fy = ff.y + Math.cos(frameCount * 0.025 * ff.speed + ff.phase) * 14;
+                if (fx < camera.x - 20 || fx > camera.x + canvas.width + 20) continue;
+                const glow = 0.4 + 0.6 * Math.sin(frameCount * 0.08 + ff.phase);
+                ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
+                ctx.beginPath();
+                ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(camera.x, FLOOR_Y, canvas.width, canvas.height - FLOOR_Y);
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(camera.x, FLOOR_Y, canvas.width, 8);
+        }
+
+        function drawDummy(ctx) {
+            ctx.save();
+            ctx.translate(targetDummy.x, targetDummy.y);
+
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.ellipse(0, 4, 34, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.rotate(targetDummy.angle);
+            const flash = targetDummy.hitFlash > 0;
+            ctx.strokeStyle = flash ? '#ffffff' : '#cbd5e1';
+            ctx.fillStyle = flash ? FIRE_ORANGE : '#334155';
+            ctx.lineWidth = 5;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -10);
+            ctx.lineTo(0, -88);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-28, -74);
+            ctx.lineTo(28, -74);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, -108, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+
+            const bw = 90;
+            const bh = 8;
+            const bx = targetDummy.x - bw / 2;
+            const by = targetDummy.y - 138;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.fillStyle = '#f97316';
+            ctx.fillRect(bx + 1, by + 1, (bw - 2) * Math.max(0, targetDummy.hp / targetDummy.maxHp), bh - 2);
+
+            ctx.font = '700 10px Inter, sans-serif';
+            ctx.fillStyle = '#fde047';
+            ctx.textAlign = 'center';
+            ctx.fillText(`DUMMY (${targetDummy.hp})`, targetDummy.x, by - 5);
+        }
+
+        function drawCharacter(ctx) {
+            ctx.save();
+            ctx.translate(character.x, character.y);
+
+            if (character.isRiding) {
+                ctx.save();
+                ctx.translate(0, 14);
+                ctx.scale(character.facing, 1);
+                ctx.shadowBlur = 22;
+                ctx.shadowColor = FIRE_ORANGE;
+                ctx.fillStyle = FIRE_RED;
+                ctx.beginPath();
+                ctx.moveTo(-45, 0);
+                ctx.quadraticCurveTo(-10, -34, 34, -8);
+                ctx.lineTo(48, 0);
+                ctx.lineTo(34, 8);
+                ctx.quadraticCurveTo(-10, 26, -45, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = FIRE_YELLOW;
+                ctx.beginPath();
+                ctx.ellipse(10, 0, 16, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.scale(character.facing, 1);
+            if (currentState === 'dead') {
+                ctx.translate(0, 12);
+                ctx.rotate(-character.deathAngle);
+                ctx.translate(0, -12);
+            }
+
+            const crouchOffset = currentState === 'crouch' ? 22 : 0;
+            const legSwing = currentState === 'run' ? Math.sin(character.walkCycle) * 18 : 0;
+            const color = character.hitFlash > 0 ? FIRE_YELLOW : STICKMAN_COLOR;
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+
+            // Kaki
+            ctx.beginPath();
+            ctx.moveTo(0, -45 + crouchOffset);
+            ctx.lineTo(legSwing, 12);
+            ctx.moveTo(0, -45 + crouchOffset);
+            ctx.lineTo(-legSwing, 12);
+            ctx.stroke();
+
+            // Badan
+            ctx.beginPath();
+            ctx.moveTo(0, -45 + crouchOffset);
+            ctx.lineTo(0, -95 + crouchOffset);
+            ctx.stroke();
+
+            // Lengan
+            ctx.beginPath();
+            ctx.moveTo(0, -85 + crouchOffset);
+            ctx.lineTo(22, -72 + crouchOffset);
+            ctx.moveTo(0, -85 + crouchOffset);
+            ctx.lineTo(-16, -70 + crouchOffset);
+            ctx.stroke();
+
+            // Kepala
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, -110 + crouchOffset, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+
+            // HUD HP Karakter di atas kepala
+            const bw = 76;
+            const bh = 7;
+            const bx = character.x - bw / 2;
+            const by = character.y - 142;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(bx + 1, by + 1, (bw - 2) * Math.max(0, character.hp / character.maxHp), bh - 2);
+        }
+
+        function drawHUDInfo(ctx) {
+            ctx.save();
+            ctx.font = '700 12px Inter, sans-serif';
+            ctx.fillStyle = '#e2e8f0';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Jarak: ${Math.floor(character.x / 10)}m | Total DMG: ${targetDummy.totalDamage}`, 18, 28);
+            if (targetDummy.comboCount > 1) {
+                ctx.fillStyle = FIRE_YELLOW;
+                ctx.fillText(`COMBO: ${targetDummy.comboCount}x`, 18, 46);
+            }
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.save();
+            const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+            drawEnvironment(ctx);
+
+            for (const eff of effects) {
+                if (eff instanceof ScorchedGround) eff.draw(ctx);
+            }
+
+            drawDummy(ctx);
+            for (const enemy of enemies) {
+                enemy.draw(ctx);
+            }
+
+            drawCharacter(ctx);
+
+            for (const proj of projectiles) {
+                proj.draw(ctx);
+            }
+            for (const ult of activeUltimates) {
+                ult.draw(ctx);
+            }
+            for (const eff of effects) {
+                if (!(eff instanceof ScorchedGround)) eff.draw(ctx);
+            }
+            for (const p of particles) {
+                p.draw(ctx);
+            }
+            for (const dt of damageTexts) {
+                dt.draw(ctx);
+            }
+
+            ctx.restore();
+            drawHUDInfo(ctx);
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
