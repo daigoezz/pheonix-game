@@ -1,1 +1,1643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animasi Karakter Phoenix - Hutan Luas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #050811;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        /* Wrapper Game Horizontal 16:9 Ratio Presisi */
+        #game-viewport {
+            position: relative;
+            aspect-ratio: 16 / 9;
+            width: min(100vw, calc(100vh * 16 / 9));
+            height: min(100vh, calc(100vw * 9 / 16));
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #0f172a 0%, #050811 100%);
+            overflow: hidden;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 8px;
+        }
+        /* Mode Paksa Horizontal 16:9 jika layar HP berdiri (Portrait) */
+        #game-viewport.force-horizontal {
+            aspect-ratio: 16 / 9;
+            width: min(100vh, calc(100vw * 16 / 9));
+            height: min(100vw, calc(100vh * 9 / 16));
+            transform: rotate(90deg);
+            transform-origin: center center;
+        }
+        canvas {
+            background-color: #0b1324;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        /* Tombol ESC Kecil di Atas */
+        .top-utility-bar {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            z-index: 25;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(6px);
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+        .btn-util {
+            background: rgba(30, 41, 59, 0.9);
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-util:hover {
+            background: #334155;
+            border-color: #f97316;
+            color: #ffffff;
+        }
+        /* Modal Menu ESC (Pause) */
+        .esc-modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 8, 17, 0.78);
+            backdrop-filter: blur(8px);
+            z-index: 40;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .esc-modal-overlay.active {
+            display: flex;
+        }
+        .esc-modal-card {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96));
+            border: 1.5px solid rgba(249, 115, 22, 0.55);
+            border-radius: 16px;
+            padding: 18px 22px;
+            width: 320px;
+            max-width: 90%;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75), 0 0 25px rgba(234, 88, 12, 0.25);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: center;
+        }
+        .esc-modal-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: #fde047;
+            letter-spacing: 1px;
+            margin: 0;
+        }
+        .esc-modal-sub {
+            font-size: 10px;
+            color: #94a3b8;
+            margin: -4px 0 4px 0;
+        }
+        .esc-menu-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .esc-btn {
+            background: rgba(30, 41, 59, 0.95);
+            color: #f8fafc;
+            border: 1px solid #475569;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .esc-btn:hover {
+            background: #334155;
+            border-color: #f97316;
+            transform: translateY(-1px);
+        }
+        .esc-btn.primary {
+            background: linear-gradient(135deg, #ea580c, #dc2626);
+            border-color: #fde047;
+            justify-content: center;
+            font-weight: 800;
+        }
+        .esc-btn.primary:hover {
+            background: linear-gradient(135deg, #f97316, #ef4444);
+        }
+        /* Analog Virtual Kiri Bawah (Diperkecil) */
+        .hud-left-analog {
+            position: absolute;
+            bottom: 14px;
+            left: 18px;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .analog-base {
+            width: 94px;
+            height: 94px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(51, 65, 85, 0.6) 0%, rgba(15, 23, 42, 0.82) 85%);
+            border: 2px solid rgba(148, 163, 184, 0.42);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: inset 0 3px 8px rgba(0,0,0,0.6), 0 4px 12px rgba(0,0,0,0.45);
+            touch-action: none;
+            cursor: grab;
+            backdrop-filter: blur(4px);
+        }
+        .analog-base:active {
+            cursor: grabbing;
+            border-color: #f97316;
+        }
+        .analog-dir-label {
+            position: absolute;
+            font-size: 7px;
+            font-weight: 800;
+            color: rgba(203, 213, 225, 0.6);
+            pointer-events: none;
+        }
+        .analog-dir-up { top: 5px; }
+        .analog-dir-down { bottom: 5px; }
+        .analog-dir-left { left: 7px; }
+        .analog-dir-right { right: 7px; }
+        .analog-knob {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #fb923c, #ea580c 60%, #9a3412 100%);
+            border: 1.5px solid #fde047;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6), 0 0 10px rgba(249, 115, 22, 0.55);
+            position: absolute;
+            transform: translate(0px, 0px);
+            pointer-events: none;
+            transition: transform 0.04s linear;
+        }
+        .analog-caption {
+            font-size: 8px;
+            color: rgba(226, 232, 240, 0.75);
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+        }
+        /* Cluster Tombol Skill Kanan Bawah (Diperkecil) */
+        .hud-right-skills {
+            position: absolute;
+            bottom: 14px;
+            right: 18px;
+            z-index: 20;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        .btn-skill {
+            background: linear-gradient(135deg, rgba(234, 88, 12, 0.88), rgba(185, 28, 28, 0.88));
+            color: white;
+            border: 1.5px solid rgba(253, 224, 71, 0.55);
+            width: 86px;
+            height: 40px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 8px rgba(234, 88, 12, 0.3);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+            padding: 2px;
+        }
+        .btn-skill span.sub {
+            font-size: 8px;
+            font-weight: 600;
+            color: #fde047;
+            margin-top: 1px;
+        }
+        .btn-skill:hover {
+            transform: translateY(-2px) scale(1.03);
+            border-color: #fde047;
+            background: linear-gradient(135deg, #f97316, #dc2626);
+        }
+        .btn-skill:active {
+            transform: translateY(1px) scale(0.97);
+        }
+    </style>
+</head>
+<body>
 
+    <div id="game-viewport">
+        <!-- Kanvas Widescreen 16:9 HD (1280x720) -->
+        <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+        <!-- Tombol Menu ESC Kecil di Atas -->
+        <div class="top-utility-bar">
+            <button class="btn-util" onclick="toggleEscMenu()">⎋ ESC / MENU</button>
+            <button class="btn-util" id="btnHorizontal" onclick="toggleHorizontalMode()">📱 16:9</button>
+        </div>
+
+        <!-- Modal Menu ESC (Dapat dibuka dengan tombol ESC Keyboard atau klik tombol di atas) -->
+        <div id="escModal" class="esc-modal-overlay">
+            <div class="esc-modal-card">
+                <h2 class="esc-modal-title">🦅 MENU PAUSE (ESC)</h2>
+                <p class="esc-modal-sub">Tekan tombol ESC untuk melanjutkan atau mengatur arena</p>
+                <div class="esc-menu-grid">
+                    <button class="esc-btn primary" onclick="toggleEscMenu()">
+                        <span>▶ Lanjutkan Permainan</span>
+                    </button>
+                    <button class="esc-btn" onclick="spawnNewEnemy(false); toggleEscMenu();">
+                        <span>👾 Tambah Musuh Biasa</span>
+                        <span style="color:#fde047;">+1 Enemy</span>
+                    </button>
+                    <button class="esc-btn" onclick="spawnNewEnemy(true); toggleEscMenu();">
+                        <span>👹 Tambah Gergasi Hutan</span>
+                        <span style="color:#f43f5e;">+1 Gergasi</span>
+                    </button>
+                    <button class="esc-btn" onclick="healPlayer(); toggleEscMenu();">
+                        <span>💚 Pulihkan Penuh HP</span>
+                        <span style="color:#4ade80;">100% HP</span>
+                    </button>
+                    <button class="esc-btn" onclick="resetDummy(); toggleEscMenu();">
+                        <span>🔄 Reset Arena & Dummy</span>
+                        <span style="color:#94a3b8;">Reset</span>
+                    </button>
+                    <button class="esc-btn" onclick="toggleHorizontalMode();">
+                        <span>📱 Putar Layar Horizontal</span>
+                        <span style="color:#38bdf8;">16:9</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analog Joystick Virtual (Kiri Bawah) -->
+        <div class="hud-left-analog">
+            <div id="analogBase" class="analog-base">
+                <span class="analog-dir-label analog-dir-up">▲ LOMPAT</span>
+                <span class="analog-dir-label analog-dir-down">▼ TUNDUK</span>
+                <span class="analog-dir-label analog-dir-left">◀</span>
+                <span class="analog-dir-label analog-dir-right">▶</span>
+                <div id="analogKnob" class="analog-knob"></div>
+            </div>
+            <span class="analog-caption">ANALOG GERAK</span>
+        </div>
+
+        <!-- Tombol Skill Saja (Kanan Bawah - Tombol Lari/Lompat/Tunduk Dihapus) -->
+        <div class="hud-right-skills">
+            <button class="btn-skill" onclick="setAction('skill1')">
+                <span>🔥 SKILL 1</span>
+                <span class="sub">Multi Fire</span>
+            </button>
+            <button class="btn-skill" onclick="setAction('skill2')">
+                <span>☄️ SKILL 2</span>
+                <span class="sub">Jumbo Blast</span>
+            </button>
+            <button class="btn-skill" onclick="setAction('skill3')">
+                <span>🦅 SKILL 3</span>
+                <span class="sub">Ultimate 7x</span>
+            </button>
+            <button class="btn-skill" id="btnSkill4" onclick="setAction('skill4')">
+                <span>✨ SKILL 4</span>
+                <span class="sub" id="subSkill4">Phoenix Ride</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameViewport = document.getElementById('game-viewport');
+
+        // Ukuran Dunia yang Diperluas (6000m) dengan Rasio 16:9 (1280x720)
+        const WORLD_WIDTH = 6000;
+        const FLOOR_Y = 565;
+
+        // Kamera mengikuti Stickman
+        const camera = {
+            x: 0,
+            y: 0
+        };
+
+        // Mode Horizontal (Landscape) & Rotasi Layar
+        let isForcedHorizontal = false;
+        window.toggleHorizontalMode = async function() {
+            try {
+                if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                    await document.documentElement.requestFullscreen();
+                }
+                if (screen.orientation && screen.orientation.lock) {
+                    await screen.orientation.lock('landscape');
+                    return;
+                }
+            } catch (err) {
+                // Fallback ke rotasi CSS jika browser tidak mendukung lock orientation
+            }
+            isForcedHorizontal = !isForcedHorizontal;
+            gameViewport.classList.toggle('force-horizontal', isForcedHorizontal);
+        };
+
+        // Warna Utama
+        const FIRE_YELLOW = '#fde047';
+        const FIRE_ORANGE = '#f97316';
+        const FIRE_RED = '#dc2626';
+        const STICKMAN_COLOR = '#f8fafc';
+        const DUMMY_JOINT_COLOR = '#fb923c';
+        const DUMMY_BODY_FILL = '#334155';
+
+        // State & Koleksi Objek
+        let currentState = 'idle';
+        let stateTimer = 0;
+        let activeSkills = []; // Antrian skill aktif agar semua skill bisa di-combo bersamaan
+        let skillComboChain = []; // Riwayat rangkaian combo skill
+        let skillComboTimer = 0;
+        let isPaused = false;
+        let screenShake = 0;
+        let particles = [];
+        let projectiles = [];
+        let effects = [];
+        let damageTexts = [];
+        let enemies = [];
+
+        // Fungsi Buka/Tutup Menu ESC
+        const escModal = document.getElementById('escModal');
+        window.toggleEscMenu = function() {
+            isPaused = !isPaused;
+            escModal.classList.toggle('active', isPaused);
+            if (isPaused) {
+                keys.left = false;
+                keys.right = false;
+                keys.down = false;
+                resetAnalog();
+            }
+        };
+
+        // Karakter Utama (Tinggi ~150px, BaseY = FLOOR_Y - 15)
+        const character = {
+            x: 260,
+            y: FLOOR_Y - 15,
+            baseY: FLOOR_Y - 15,
+            vx: 0,
+            vy: 0,
+            speed: 5.6,
+            facing: 1, // 1 = kanan, -1 = kiri
+            isAirborne: false,
+            isCrouching: false,
+            isRiding: false, // Status menaiki Phoenix (bisa pakai semua skill sambil terbang)
+            hp: 1000,
+            maxHp: 1000,
+            displayHp: 1000,
+            hitFlash: 0,
+            deathAngle: 0
+        };
+
+        function updateRideButtonUI() {
+            const sub = document.getElementById('subSkill4');
+            const btn = document.getElementById('btnSkill4');
+            if (!sub || !btn) return;
+            if (character.isRiding) {
+                sub.textContent = 'Turun (Aktif)';
+                btn.style.borderColor = '#4ade80';
+                btn.style.boxShadow = '0 0 14px rgba(74, 222, 128, 0.75)';
+            } else {
+                sub.textContent = 'Phoenix Ride';
+                btn.style.borderColor = 'rgba(253, 224, 71, 0.55)';
+                btn.style.boxShadow = '0 4px 10px rgba(0, 0, 0, 0.45), 0 0 8px rgba(234, 88, 12, 0.3)';
+            }
+        }
+
+        // Target Dummy Latihan Interaktif
+        const targetDummy = {
+            x: 680,
+            y: FLOOR_Y,
+            angle: 0,
+            angularVel: 0,
+            hp: 2500,
+            maxHp: 2500,
+            hitFlash: 0,
+            burningTimer: 0,
+            totalDamage: 0,
+            comboCount: 0,
+            comboTimer: 0,
+            regenDelay: 0
+        };
+
+        // --- Input Keyboard & Analog ---
+        const keys = {
+            left: false,
+            right: false,
+            down: false
+        };
+
+        const analogInput = {
+            active: false,
+            nx: 0,
+            ny: 0,
+            jumpLock: false
+        };
+
+        // Setup Keyboard
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                toggleEscMenu();
+                return;
+            }
+            if (isPaused || currentState === 'dead') return;
+
+            const key = e.key.toLowerCase();
+            if (key === 'a' || e.key === 'ArrowLeft') {
+                keys.left = true;
+                character.facing = -1;
+                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
+                    currentState = 'run';
+                }
+            } else if (key === 'd' || e.key === 'ArrowRight') {
+                keys.right = true;
+                character.facing = 1;
+                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
+                    currentState = 'run';
+                }
+            } else if (key === 's' || e.key === 'ArrowDown') {
+                keys.down = true;
+                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
+                    currentState = 'crouch';
+                }
+            } else if (key === 'w' || e.key === 'ArrowUp' || e.key === ' ') {
+                if (!character.isAirborne && !character.isRiding) {
+                    setAction('jump');
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            if (key === 'a' || e.key === 'ArrowLeft') keys.left = false;
+            if (key === 'd' || e.key === 'ArrowRight') keys.right = false;
+            if (key === 's' || e.key === 'ArrowDown') keys.down = false;
+
+            if (currentState === 'dead') return;
+
+            if (!analogInput.active && !character.isAirborne && !character.isRiding && ['run', 'crouch'].includes(currentState)) {
+                if (keys.left) {
+                    character.facing = -1;
+                    currentState = 'run';
+                } else if (keys.right) {
+                    character.facing = 1;
+                    currentState = 'run';
+                } else if (keys.down) {
+                    currentState = 'crouch';
+                } else {
+                    currentState = 'idle';
+                }
+            }
+        });
+
+        // Setup Analog Joystick Virtual
+        const analogBase = document.getElementById('analogBase');
+        const analogKnob = document.getElementById('analogKnob');
+        const maxAnalogDist = 29;
+
+        function handleAnalogMove(clientX, clientY) {
+            if (isPaused || currentState === 'dead') return;
+            const rect = analogBase.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let rawDx = clientX - centerX;
+            let rawDy = clientY - centerY;
+
+            let dx = isForcedHorizontal ? rawDy : rawDx;
+            let dy = isForcedHorizontal ? -rawDx : rawDy;
+
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxAnalogDist) {
+                dx = (dx / dist) * maxAnalogDist;
+                dy = (dy / dist) * maxAnalogDist;
+            }
+
+            analogKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            analogInput.nx = dx / maxAnalogDist;
+            analogInput.ny = dy / maxAnalogDist;
+
+            if (Math.abs(analogInput.nx) > 0.22) {
+                character.facing = analogInput.nx > 0 ? 1 : -1;
+                if (!character.isAirborne && !character.isRiding && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
+                    currentState = analogInput.ny > 0.65 ? 'crouch' : 'run';
+                }
+            } else {
+                if (!keys.left && !keys.right && !character.isAirborne && !['skill1', 'skill2', 'skill3'].includes(currentState)) {
+                    if (character.isRiding) {
+                        currentState = 'ride';
+                    } else {
+                        currentState = (analogInput.ny > 0.65 || keys.down) ? 'crouch' : 'idle';
+                    }
+                }
+            }
+
+            if (analogInput.ny < -0.65 && !analogInput.jumpLock && !character.isAirborne && !character.isRiding) {
+                analogInput.jumpLock = true;
+                setAction('jump');
+            } else if (analogInput.ny > -0.3) {
+                analogInput.jumpLock = false;
+            }
+        }
+
+        function resetAnalog() {
+            analogInput.active = false;
+            analogInput.nx = 0;
+            analogInput.ny = 0;
+            analogInput.jumpLock = false;
+            analogKnob.style.transform = `translate(0px, 0px)`;
+            if (!keys.left && !keys.right && !keys.down && (currentState === 'run' || currentState === 'crouch')) {
+                currentState = character.isRiding ? 'ride' : 'idle';
+            }
+        }
+
+        analogBase.addEventListener('pointerdown', (e) => {
+            analogInput.active = true;
+            analogBase.setPointerCapture(e.pointerId);
+            handleAnalogMove(e.clientX, e.clientY);
+        });
+        analogBase.addEventListener('pointermove', (e) => {
+            if (!analogInput.active) return;
+            handleAnalogMove(e.clientX, e.clientY);
+        });
+        analogBase.addEventListener('pointerup', resetAnalog);
+        analogBase.addEventListener('pointercancel', resetAnalog);
+
+        // --- Inisialisasi Tumbuh-tumbuhan & Pokok di Hutan Luas ---
+        const worldEnvironment = {
+            trees: [],
+            bushes: [],
+            grassTufts: [],
+            rocks: [],
+            fireflies: []
+        };
+
+        function initWorldEnvironment() {
+            worldEnvironment.trees = [];
+            worldEnvironment.bushes = [];
+            worldEnvironment.grassTufts = [];
+            worldEnvironment.rocks = [];
+            worldEnvironment.fireflies = [];
+
+            for (let tx = 100, idx = 0; tx < WORLD_WIDTH - 100; tx += 210, idx++) {
+                worldEnvironment.trees.push({
+                    x: tx + (idx % 3) * 25,
+                    height: 165 + (idx % 4) * 32,
+                    trunkWidth: 18 + (idx % 2) * 6,
+                    type: idx % 2 === 0 ? 'oak' : 'pine',
+                    swayPhase: idx * 1.1
+                });
+            }
+
+            for (let bx = 60; bx < WORLD_WIDTH - 60; bx += 110) {
+                worldEnvironment.bushes.push({
+                    x: bx + (bx % 37),
+                    radius: 18 + (bx % 14),
+                    hasFlowers: bx % 2 === 0,
+                    flowerColor: bx % 3 === 0 ? '#f43f5e' : '#facc15'
+                });
+            }
+
+            for (let gx = 20; gx < WORLD_WIDTH - 20; gx += 28) {
+                worldEnvironment.grassTufts.push({
+                    x: gx,
+                    height: 9 + (gx % 11)
+                });
+                if (gx % 140 === 0) {
+                    worldEnvironment.rocks.push({
+                        x: gx + 15,
+                        w: 22 + (gx % 16),
+                        h: 11 + (gx % 8)
+                    });
+                }
+            }
+
+            for (let i = 0; i < 80; i++) {
+                worldEnvironment.fireflies.push({
+                    x: Math.random() * WORLD_WIDTH,
+                    y: 120 + Math.random() * 320,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.3 + Math.random() * 0.5
+                });
+            }
+        }
+        initWorldEnvironment();
+
+        // --- Partikel & Teks Damage ---
+        class Particle {
+            constructor(x, y, vx, vy, size, life, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.size = size;
+                this.maxSize = size;
+                this.life = life;
+                this.maxLife = life;
+                this.color = color;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life--;
+                this.size = Math.max(0, this.maxSize * (this.life / this.maxLife));
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class DamageText {
+            constructor(x, y, text, isCrit = false) {
+                this.x = x + (Math.random() - 0.5) * 30;
+                this.y = y;
+                this.vy = -2.2;
+                this.text = text;
+                this.isCrit = isCrit;
+                this.life = 45;
+                this.maxLife = 45;
+            }
+            update() {
+                this.y += this.vy;
+                this.vy *= 0.94;
+                this.life--;
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+                ctx.font = this.isCrit ? '800 18px Inter, sans-serif' : '700 14px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 4;
+                ctx.strokeText(this.text, this.x, this.y);
+                ctx.fillStyle = this.isCrit ? FIRE_YELLOW : '#ffffff';
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.restore();
+            }
+        }
+
+        function spawnFireParticle(x, y, vx, vy, baseSize) {
+            const colors = [FIRE_YELLOW, FIRE_ORANGE, FIRE_RED, '#991b1b'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            particles.push(new Particle(
+                x, y,
+                vx + (Math.random() - 0.5) * 1.2,
+                vy + (Math.random() - 0.5) * 1.2 - 1.8,
+                Math.random() * baseSize + baseSize * 0.5,
+                Math.random() * 22 + 10,
+                color
+            ));
+        }
+
+        // --- Fungsi Hit pada Target Dummy ---
+        function hitTargetDummy(dmg, impulse, isCrit = false) {
+            targetDummy.hp = Math.max(0, targetDummy.hp - dmg);
+            targetDummy.angularVel += impulse;
+            targetDummy.hitFlash = 10;
+            targetDummy.burningTimer = 90;
+            targetDummy.totalDamage += dmg;
+            targetDummy.comboCount++;
+            targetDummy.comboTimer = 120;
+
+            if (targetDummy.hp === 0) {
+                targetDummy.regenDelay = 150;
+            }
+
+            damageTexts.push(new DamageText(
+                targetDummy.x,
+                targetDummy.y - 145,
+                isCrit ? `${dmg} CRIT!` : `${dmg}`,
+                isCrit
+            ));
+
+            for (let i = 0; i < (isCrit ? 16 : 8); i++) {
+                particles.push(new Particle(
+                    targetDummy.x + (Math.random() - 0.5) * 30,
+                    targetDummy.y - 80 + (Math.random() - 0.5) * 50,
+                    (Math.random() - 0.5) * 7,
+                    (Math.random() - 0.7) * 6,
+                    Math.random() * 5 + 3,
+                    Math.random() * 22 + 12,
+                    Math.random() > 0.4 ? '#eab308' : FIRE_ORANGE
+                ));
+            }
+        }
+
+        // --- Fungsi Pemicu Animasi Mati Pemain ---
+        function triggerPlayerDeath() {
+            if (currentState === 'dead') return;
+            character.hp = 0;
+            character.isRiding = false;
+            updateRideButtonUI();
+            currentState = 'dead';
+            stateTimer = 0;
+            character.deathAngle = 0;
+            screenShake = 18;
+            damageTexts.push(new DamageText(character.x, character.y - 165, '💀 TUMBANG!', true));
+            for (let i = 0; i < 45; i++) {
+                spawnFireParticle(
+                    character.x + (Math.random() - 0.5) * 35,
+                    character.y - 50 + (Math.random() - 0.5) * 50,
+                    (Math.random() - 0.5) * 8,
+                    (Math.random() - 0.5) * 8,
+                    14
+                );
+            }
+        }
+
+        // --- Kelas Musuh Aktif (Musuh Biasa & Gergasi Hutan) ---
+        class Enemy {
+            constructor(x, level = 1, isGiant = false) {
+                this.x = x;
+                this.homeX = x;
+                this.y = character.baseY;
+                this.vx = 0;
+                this.isGiant = isGiant;
+                this.scale = isGiant ? 2.15 : 1;
+                this.speed = isGiant
+                    ? 1.05 + Math.min(0.6, level * 0.12)
+                    : 1.7 + Math.min(1.5, level * 0.25);
+                this.facing = -1;
+                this.level = level;
+                this.maxHp = isGiant
+                    ? 3200 + (level - 1) * 900
+                    : 750 + (level - 1) * 250;
+                this.hp = this.maxHp;
+                this.alive = true;
+                this.dyingTimer = 0;
+                this.deathAngle = 0;
+                this.respawnTimer = 0;
+                this.hitFlash = 0;
+                this.burningTimer = 0;
+                this.attackCooldown = 0;
+                this.attackAnim = 0;
+                this.patrolDir = Math.random() < 0.5 ? -1 : 1;
+                this.walkCycle = Math.random() * 100;
+            }
+
+            takeDamage(dmg, knockbackX, isCrit = false) {
+                if (!this.alive || this.dyingTimer > 0) return;
+                this.hp = Math.max(0, this.hp - dmg);
+                this.hitFlash = 10;
+                this.burningTimer = 85;
+                this.vx = this.isGiant ? knockbackX * 0.35 : knockbackX;
+
+                targetDummy.totalDamage += dmg;
+                targetDummy.comboCount++;
+                targetDummy.comboTimer = 120;
+
+                const headOffset = 135 * this.scale;
+                damageTexts.push(new DamageText(
+                    this.x,
+                    this.y - headOffset,
+                    isCrit ? `${dmg} CRIT!` : `${dmg}`,
+                    isCrit
+                ));
+
+                for (let i = 0; i < (isCrit ? 18 : 9); i++) {
+                    particles.push(new Particle(
+                        this.x + (Math.random() - 0.5) * 26 * this.scale,
+                        this.y - (70 * this.scale) + (Math.random() - 0.5) * 45 * this.scale,
+                        (Math.random() - 0.5) * 7,
+                        (Math.random() - 0.7) * 6,
+                        (Math.random() * 6 + 3) * (this.isGiant ? 1.35 : 1),
+                        Math.random() * 20 + 10,
+                        Math.random() > 0.4 ? (this.isGiant ? '#f43f5e' : '#a855f7') : FIRE_YELLOW
+                    ));
+                }
+
+                if (this.hp <= 0) {
+                    this.dyingTimer = 55;
+                    this.deathAngle = 0;
+                    if (this.isGiant) screenShake = 20;
+                    damageTexts.push(new DamageText(
+                        this.x,
+                        this.y - headOffset - 20,
+                        this.isGiant ? 'GERGASI TUMBANG!' : 'MUSUH KO!',
+                        true
+                    ));
+                    for (let i = 0; i < (this.isGiant ? 65 : 30); i++) {
+                        particles.push(new Particle(
+                            this.x + (Math.random() - 0.5) * 40 * this.scale,
+                            this.y - (60 * this.scale) + (Math.random() - 0.5) * 65 * this.scale,
+                            (Math.random() - 0.5) * 10,
+                            -Math.random() * 9 - 1,
+                            Math.random() * 13 + 5,
+                            Math.random() * 35 + 15,
+                            i % 2 === 0 ? (this.isGiant ? '#e11d48' : '#9333ea') : FIRE_ORANGE
+                        ));
+                    }
+                }
+            }
+
+            update(time) {
+                if (!this.alive) {
+                    this.respawnTimer--;
+                    if (this.respawnTimer <= 0) {
+                        this.alive = true;
+                        this.dyingTimer = 0;
+                        this.deathAngle = 0;
+                        this.hp = this.maxHp;
+                        this.x = this.homeX;
+                        this.vx = 0;
+                    }
+                    return;
+                }
+
+                if (this.dyingTimer > 0) {
+                    this.dyingTimer--;
+                    this.deathAngle = Math.min(Math.PI / 2, this.deathAngle + 0.085);
+                    if (this.dyingTimer % 3 === 0) {
+                        spawnFireParticle(
+                            this.x + (Math.random() - 0.5) * 40 * this.scale,
+                            this.y - 15,
+                            (Math.random() - 0.5) * 2,
+                            -2 - Math.random() * 2,
+                            8 * this.scale
+                        );
+                    }
+                    if (this.dyingTimer <= 0) {
+                        this.alive = false;
+                        this.respawnTimer = this.isGiant ? 360 : 240;
+                    }
+                    return;
+                }
+
+                if (this.hitFlash > 0) this.hitFlash--;
+                if (this.attackCooldown > 0) this.attackCooldown--;
+                if (this.attackAnim > 0) this.attackAnim--;
+
+                if (this.burningTimer > 0) {
+                    this.burningTimer--;
+                    if (time % 4 === 0) {
+                        spawnFireParticle(
+                            this.x + (Math.random() - 0.5) * 24 * this.scale,
+                            this.y - (50 + Math.random() * 60) * this.scale,
+                            (Math.random() - 0.5) * 1.5,
+                            -1.5 - Math.random() * 2,
+                            6 * (this.isGiant ? 1.4 : 1)
+                        );
+                    }
+                }
+
+                if (Math.abs(this.vx) > 0.2) {
+                    this.x += this.vx;
+                    this.vx *= 0.82;
+                } else {
+                    this.vx = 0;
+                    const distToPlayer = character.x - this.x;
+                    const absDist = Math.abs(distToPlayer);
+                    const aggroRange = this.isGiant ? 520 : 420;
+                    const attackReachX = this.isGiant ? 115 : 58;
+                    const attackReachY = this.isGiant ? 165 : 75;
+
+                    if (absDist < aggroRange && currentState !== 'skill3' && currentState !== 'dead') {
+                        this.facing = distToPlayer >= 0 ? 1 : -1;
+                        if (absDist > attackReachX) {
+                            this.x += this.speed * this.facing;
+                            this.walkCycle += this.isGiant ? 0.13 : 0.22;
+                        } else if (this.attackCooldown <= 0 && Math.abs(character.y - this.y) < attackReachY) {
+                            this.attackAnim = this.isGiant ? 30 : 20;
+                            this.attackCooldown = this.isGiant ? 105 : 75;
+
+                            const enemyDmg = this.isGiant
+                                ? 42 + (this.level - 1) * 10
+                                : 10 + (this.level - 1) * 4;
+
+                            character.hp = Math.max(0, character.hp - enemyDmg);
+                            character.hitFlash = 12;
+                            if (this.isGiant) {
+                                screenShake = 12;
+                                effects.push(new ShockwaveEffect(this.x + this.facing * 55, FLOOR_Y, 95));
+                            }
+                            damageTexts.push(new DamageText(character.x, character.y - 155, `-${enemyDmg}`, this.isGiant));
+
+                            if (character.hp <= 0) {
+                                triggerPlayerDeath();
+                            }
+                        }
+                    } else {
+                        this.facing = this.patrolDir;
+                        this.x += (this.speed * 0.55) * this.patrolDir;
+                        this.walkCycle += this.isGiant ? 0.09 : 0.14;
+                        if (this.x > this.homeX + 180) this.patrolDir = -1;
+                        if (this.x < this.homeX - 180) this.patrolDir = 1;
+                    }
+                }
+
+                if (character.isRiding && currentState !== 'dead' && Math.abs(character.x - this.x) < (65 * this.scale) && Math.abs(character.y - (this.y - 50 * this.scale)) < (145 * this.scale)) {
+                    if (time % 12 === 0) {
+                        this.takeDamage(115, character.facing * 6, false);
+                    }
+                }
+
+                this.x = Math.max(80, Math.min(WORLD_WIDTH - 80, this.x));
+            }
+
+            draw(ctx) {
+                if (!this.alive) return;
+
+                const isFlashing = this.hitFlash > 0;
+                const bodyColor = isFlashing ? '#ffffff' : (this.isGiant ? '#31102f' : '#1e1b4b');
+                const outlineColor = isFlashing ? FIRE_YELLOW : (this.isGiant ? '#f43f5e' : '#a855f7');
+                const maxAnim = this.isGiant ? 30 : 20;
+                const swing = this.attackAnim > 0 ? Math.sin((this.attackAnim / maxAnim) * Math.PI) * 1.45 : 0;
+                const legSwing = Math.sin(this.walkCycle) * 0.55;
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (this.dyingTimer > 0) {
+                    ctx.globalAlpha = Math.max(0.15, this.dyingTimer / 55);
+                }
+
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(0, 15, 24 * this.scale, 6 * this.scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.scale(this.facing * this.scale, this.scale);
+
+                if (this.dyingTimer > 0) {
+                    ctx.translate(0, 12);
+                    ctx.rotate(-this.deathAngle);
+                    ctx.translate(0, -12);
+                }
+
+                ctx.strokeStyle = outlineColor;
+                ctx.lineWidth = this.isGiant ? 7.5 : 6;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, -45);
+                ctx.lineTo(Math.sin(-legSwing) * 24, 14);
+                ctx.moveTo(0, -45);
+                ctx.lineTo(Math.sin(legSwing) * 24, 14);
+                ctx.stroke();
+
+                ctx.fillStyle = bodyColor;
+                ctx.strokeStyle = outlineColor;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                if (this.isGiant) {
+                    ctx.moveTo(-20, -104);
+                    ctx.lineTo(20, -104);
+                    ctx.lineTo(12, -45);
+                    ctx.lineTo(-12, -45);
+                } else {
+                    ctx.moveTo(-13, -98);
+                    ctx.lineTo(13, -98);
+                    ctx.lineTo(8, -45);
+                    ctx.lineTo(-8, -45);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                if (this.isGiant) {
+                    ctx.fillStyle = '#fb7185';
+                    ctx.beginPath();
+                    ctx.arc(2, -78, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = bodyColor;
+                ctx.beginPath();
+                ctx.arc(2, -116, this.isGiant ? 15 : 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = this.isGiant ? '#fb7185' : '#c084fc';
+                ctx.beginPath();
+                ctx.moveTo(-4, -125);
+                ctx.lineTo(-17, -144);
+                ctx.lineTo(2, -128);
+                ctx.moveTo(6, -125);
+                ctx.lineTo(19, -143);
+                ctx.lineTo(11, -124);
+                ctx.fill();
+
+                if (this.dyingTimer > 0) {
+                    ctx.strokeStyle = '#f43f5e';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(4, -120); ctx.lineTo(10, -114);
+                    ctx.moveTo(10, -120); ctx.lineTo(4, -114);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = this.isGiant ? FIRE_YELLOW : '#f43f5e';
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(7, -117, this.isGiant ? 3.8 : 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+
+                ctx.save();
+                ctx.translate(4, -92);
+                ctx.rotate(-0.4 + swing);
+                ctx.strokeStyle = outlineColor;
+                ctx.lineWidth = this.isGiant ? 6.5 : 5;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(22, 10);
+                ctx.stroke();
+
+                if (this.isGiant) {
+                    ctx.fillStyle = '#4c0519';
+                    ctx.strokeStyle = '#fb7185';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(21, 16);
+                    ctx.lineTo(20, -48);
+                    ctx.lineTo(36, -54);
+                    ctx.lineTo(38, 16);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = FIRE_YELLOW;
+                    ctx.beginPath();
+                    ctx.moveTo(37, -42); ctx.lineTo(47, -38); ctx.lineTo(37, -34);
+                    ctx.moveTo(37, -24); ctx.lineTo(47, -20); ctx.lineTo(37, -16);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#581c87';
+                    ctx.strokeStyle = '#e879f9';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(22, 14);
+                    ctx.lineTo(22, -32);
+                    ctx.lineTo(28, -42);
+                    ctx.lineTo(31, 14);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                ctx.restore();
+
+                if (this.dyingTimer > 0) return;
+                ctx.save();
+                const bw = this.isGiant ? 115 : 66;
+                const bh = this.isGiant ? 10 : 7;
+                const bx = this.x - bw / 2;
+                const by = this.y - (156 * this.scale);
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = this.isGiant ? '#f43f5e' : '#475569';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(bx, by, bw, bh, 3);
+                ctx.fill();
+                ctx.stroke();
+
+                const hpRatio = Math.max(0, this.hp / this.maxHp);
+                ctx.fillStyle = this.isGiant ? '#e11d48' : '#a855f7';
+                if (hpRatio > 0) {
+                    ctx.beginPath();
+                    ctx.roundRect(bx + 1, by + 1, (bw - 2) * hpRatio, bh - 2, 2);
+                    ctx.fill();
+                }
+
+                ctx.font = this.isGiant ? '800 11px Inter, sans-serif' : '700 10px Inter, sans-serif';
+                ctx.fillStyle = this.isGiant ? '#fda4af' : '#e9d5ff';
+                ctx.textAlign = 'center';
+                const label = this.isGiant
+                    ? `👹 GERGASI Lv.${this.level} (${this.hp})`
+                    : `SHADOW Lv.${this.level} (${this.hp})`;
+                ctx.fillText(label, this.x, by - 6);
+                ctx.restore();
+            }
+        }
+
+        function initEnemies() {
+            enemies = [
+                new Enemy(1050, 1, false),
+                new Enemy(1500, 1, false),
+                new Enemy(1850, 2, true),
+                new Enemy(2250, 2, false),
+                new Enemy(2700, 2, false),
+                new Enemy(3250, 3, true),
+                new Enemy(3750, 3, false),
+                new Enemy(4250, 4, false),
+                new Enemy(4750, 4, false),
+                new Enemy(5150, 5, true),
+                new Enemy(5650, 5, false)
+            ];
+        }
+        initEnemies();
+
+        window.spawnNewEnemy = function(isGiant = false) {
+            const spawnX = Math.max(120, Math.min(WORLD_WIDTH - 120, character.x + character.facing * 290));
+            const lvl = 1 + Math.floor(Math.random() * 5);
+            enemies.push(new Enemy(spawnX, lvl, isGiant));
+        };
+
+        window.healPlayer = function() {
+            character.hp = character.maxHp;
+            damageTexts.push(new DamageText(character.x, character.y - 160, '+FULL HP!', true));
+            for (let i = 0; i < 25; i++) {
+                spawnFireParticle(character.x + (Math.random() - 0.5) * 35, character.y - Math.random() * 110, 0, -2, 10);
+            }
+        };
+
+        // --- Efek Ledakan Kawasan Sekitar Skill 2 (Jumbo AoE) ---
+        class ShockwaveEffect {
+            constructor(x, y, maxRadius) {
+                this.x = x;
+                this.y = y;
+                this.radius = 15;
+                this.maxRadius = maxRadius;
+                this.life = 28;
+                this.maxLife = 28;
+                this.active = true;
+            }
+            update() {
+                this.life--;
+                const progress = 1 - this.life / this.maxLife;
+                this.radius = 15 + (this.maxRadius - 15) * Math.pow(progress, 0.55);
+                if (this.life <= 0) this.active = false;
+            }
+            draw(ctx) {
+                if (!this.active) return;
+                const alpha = Math.max(0, this.life / this.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+
+                const grad = ctx.createRadialGradient(this.x, this.y, this.radius * 0.2, this.x, this.y, this.radius);
+                grad.addColorStop(0, 'rgba(253, 224, 71, 0)');
+                grad.addColorStop(0.7, 'rgba(249, 115, 22, 0.25)');
+                grad.addColorStop(1, 'rgba(220, 38, 38, 0.55)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, Math.PI, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = FIRE_YELLOW;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.ellipse(this.x, FLOOR_Y, this.radius, this.radius * 0.18, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        class MagmaRock {
+            constructor(x, y, vx, vy, size) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.size = size;
+                this.angle = Math.random() * Math.PI * 2;
+                this.vAngle = (Math.random() - 0.5) * 0.25;
+                this.life = 65 + Math.floor(Math.random() * 25);
+                this.active = true;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.48;
+                this.angle += this.vAngle;
+                this.life--;
+
+                if (this.y >= FLOOR_Y - this.size * 0.5) {
+                    this.y = FLOOR_Y - this.size * 0.5;
+                    this.vy *= -0.45;
+                    this.vx *= 0.72;
+                }
+                if (Math.random() < 0.45) {
+                    spawnFireParticle(this.x, this.y, 0, -1, this.size * 0.5);
+                }
+                if (this.life <= 0) this.active = false;
+            }
+            draw(ctx) {
+                if (!this.active) return;
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                ctx.fillStyle = '#451a03';
+                ctx.strokeStyle = FIRE_ORANGE;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-this.size, -this.size * 0.5);
+                ctx.lineTo(0, -this.size);
+                ctx.lineTo(this.size, -this.size * 0.3);
+                ctx.lineTo(this.size * 0.6, this.size * 0.8);
+                ctx.lineTo(-this.size * 0.7, this.size * 0.7);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        class ScorchedGround {
+            constructor(x, maxRadius = 185) {
+                this.x = x;
+                this.maxRadius = maxRadius;
+                this.age = 0;
+                this.maxAge = 110;
+                this.active = true;
+            }
+            update() {
+                this.age++;
+                if (this.age > this.maxAge) {
+                    this.active = false;
+                    return;
+                }
+
+                if (this.age < 80 && this.age % 3 === 0) {
+                    const rx = this.x + (Math.random() - 0.5) * this.maxRadius * 1.8;
+                    spawnFireParticle(rx, FLOOR_Y, (Math.random() - 0.5) * 2, -2 - Math.random() * 4, 10);
+                }
+
+                if (this.age === 20 || this.age === 45 || this.age === 70) {
+                    if (Math.abs(targetDummy.x - this.x) <= this.maxRadius) {
+                        hitTargetDummy(85, (targetDummy.x >= this.x ? 0.08 : -0.08), false);
+                    }
+                    for (const enemy of enemies) {
+                        if (enemy.alive && Math.abs(enemy.x - this.x) <= this.maxRadius) {
+                            enemy.takeDamage(90, (enemy.x >= this.x ? 4 : -4), false);
+                        }
+                    }
+                }
+            }
+            draw(ctx) {
+                if (!this.active) return;
+                const alpha = Math.min(1, (this.maxAge - this.age) / 35);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+
+                const grad = ctx.createRadialGradient(this.x, FLOOR_Y, 10, this.x, FLOOR_Y, this.maxRadius);
+                grad.addColorStop(0, FIRE_YELLOW);
+                grad.addColorStop(0.45, FIRE_ORANGE);
+                grad.addColorStop(0.8, FIRE_RED);
+                grad.addColorStop(1, 'rgba(153, 27, 27, 0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.ellipse(this.x, FLOOR_Y + 2, this.maxRadius, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = FIRE_YELLOW;
+                ctx.lineWidth = 2.5;
+                for (let i = -3; i <= 3; i++) {
+                    const cx = this.x + i * (this.maxRadius * 0.24);
+                    ctx.beginPath();
+                    ctx.moveTo(cx, FLOOR_Y);
+                    ctx.lineTo(cx + (i % 2 === 0 ? 12 : -12), FLOOR_Y + 9);
+                    ctx.lineTo(cx + (i * 5), FLOOR_Y + 17);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        // --- Kelas Proyektil Bola Api (Skill 1 & Skill 2 Jumbo) ---
+        class Projectile {
+            constructor(x, y, vx, vy, type) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.type = type;
+                this.active = true;
+                this.life = 130;
+                this.age = 0;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life--;
+                this.age++;
+
+                const dirSign = this.vx >= 0 ? 1 : -1;
+                const isJumbo = this.type === 'jumbo';
+
+                if (isJumbo) {
+                    for (let i = 0; i < 3; i++) {
+                        spawnFireParticle(
+                            this.x + (Math.random() - 0.5) * 45,
+                            this.y + (Math.random() - 0.5) * 45,
+                            -dirSign * (2 + Math.random() * 3),
+                            (Math.random() - 0.5) * 3,
+                            22
+                        );
+                    }
+                    spawnFireParticle(
+                        this.x + (Math.random() - 0.5) * 30,
+                        FLOOR_Y,
+                        -dirSign * 3,
+                        -Math.random() * 3,
+                        10
+                    );
+                } else if (Math.random() < 0.85) {
+                    spawnFireParticle(this.x, this.y, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 7);
+                }
+
+                const hitRadius = isJumbo ? 65 : 28;
+
+                if (this.active && Math.abs(this.x - targetDummy.x) <= hitRadius && Math.abs(this.y - (targetDummy.y - 85)) <= 125) {
+                    if (isJumbo) {
+                        this.explode(dirSign);
+                    } else {
+                        for (let i = 0; i < 10; i++) {
+                            spawnFireParticle(this.x, this.y, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, 9);
+                        }
+                        hitTargetDummy(145, 0.14 * dirSign, false);
+                    }
+                    this.active = false;
+                }
+
+                if (this.active) {
+                    for (const enemy of enemies) {
+                        if (!enemy.alive || enemy.dyingTimer > 0) continue;
+                        const enemyHitRadius = hitRadius + (enemy.isGiant ? 32 : 0);
+                        const enemyCenterY = enemy.y - 75 * enemy.scale;
+                        if (Math.abs(this.x - enemy.x) <= enemyHitRadius && Math.abs(this.y - enemyCenterY) <= 120 * enemy.scale) {
+                            if (isJumbo) {
+                                this.explode(dirSign);
+                            } else {
+                                for (let i = 0; i < 12; i++) {
+                                    spawnFireParticle(this.x, this.y, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, 10);
+                                }
+                                enemy.takeDamage(145, 7 * dirSign, false);
+                            }
+                            this.active = false;
+                            break;
+                        }
+                    }
+                }
+
+                if (this.active && this.y >= FLOOR_Y - 12) {
+                    if (isJumbo) {
+                        this.explode(dirSign);
+                    } else {
+                        for (let i = 0; i < 10; i++) {
+                            spawnFireParticle(this.x, FLOOR_Y - 5, (Math.random() - 0.5) * 5, -Math.random() * 4, 8);
+                        }
+                    }
+                    this.active = false;
+                }
+
+                if (isJumbo && this.active && (this.age > 55 || this.x > WORLD_WIDTH - 60 || this.x < 60)) {
+                    this.explode(dirSign);
+                    this.active = false;
+                }
+
+                if (this.life <= 0 || this.x > WORLD_WIDTH + 100 || this.x < -100) {
+                    this.active = false;
+                }
+            }
+
+            draw(ctx) {
+                if (!this.active) return;
+                ctx.save();
+                if (this.type === 'jumbo') {
+                    const size = 48 + Math.sin(this.age * 0.4) * 4;
+                    ctx.shadowBlur = 35;
+                    ctx.shadowColor = FIRE_RED;
+
+                    const grad = ctx.createRadialGradient(this.x, this.y, size * 0.15, this.x, this.y, size * 1.35);
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.3, FIRE_YELLOW);
+                    grad.addColorStop(0.65, FIRE_ORANGE);
+                    grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, size * 1.35, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, size * 0.45, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = FIRE_ORANGE;
+                    ctx.fillStyle = FIRE_YELLOW;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = FIRE_ORANGE;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            explode(dirSign = 1) {
+                const blastRadius = 185;
+                screenShake = 22;
+
+                effects.push(new ShockwaveEffect(this.x, FLOOR_Y, blastRadius));
+                effects.push(new ScorchedGround(this.x, blastRadius));
+
+                for (let i = 0; i < 14; i++) {
+                    effects.push(new MagmaRock(
+                        this.x + (Math.random() - 0.5) * 40,
+                        FLOOR_Y - 15,
+                        (Math.random() - 0.5) * 16,
+                        -5 - Math.random() * 10,
+                        6 + Math.random() * 7
+                    ));
+                }
+
+                if (Math.abs(this.x - targetDummy.x) <= blastRadius) {
+                    const pushDir = this.x <= targetDummy.x ? 1 : -1;
+                    hitTargetDummy(580, 0.42 * pushDir * dirSign, true);
+                }
+
+                for (const enemy of enemies) {
+                    if (enemy.alive && Math.abs(this.x - enemy.x) <= blastRadius) {
+                        const pushDir = this.x <= enemy.x ? 1 : -1;
+                        enemy.takeDamage(580, 14 * pushDir, true);
+                    }
+                }
+
+                for (let i = 0; i < 110; i++) {
+                    const c = Math.random() > 0.5 ? FIRE_RED : (Math.random() > 0.5 ? FIRE_ORANGE : FIRE_YELLOW);
+                    particles.push(new Particle(
+                        this.x + (Math.random() - 0.5) * 130,
+                        FLOOR_Y - Math.random() * 210,
+                        (Math.random() - 0.5) * 12,
+                        -Math.random() * 14 - 2,
+                        Math.random() * 24 + 10,
+                        Math.random() * 45 + 20,
+                        c
+                    ));
+                }
+            }
+        }
+
+        // --- Kelas Skill 3: Ultimate Phoenix (Serangan Beruntun 7x Combo hingga KO) ---
+        class UltimatePhoenix {
+            constructor(facing = 1) {
+                this.facing = facing;
+                this.targetEntity = targetDummy;
+                let minDistance = Math.abs(targetDummy.x - character.x);
+                for (const enemy of enemies) {
+                    if (enemy.alive) {
+                        const d = Math.abs(enemy.x - character.x);
+                        if (d < minDistance) {
+                            minDistance = d;
+                            this.targetEntity = enemy;
+                        }
+                    }
+                }
+
+                this.tx = this.targetEntity.x;
+                this.ty = FLOOR_Y - 90;
+                this.x = character.x - (160 * facing);
+                this.y = character.y - 95;
+                this.angle = facing === 1 ? 0 : Math.PI;
+                this.active = true;
+                this.strikeIndex = 0;
+                this.strikeProgress = 0;
+                this.hasHitThisStrike = false;
+                this.slashTrails = [];
+
+                this.strikes = [
+                    { sx: this.tx - 240, sy: this.ty - 40, ex: this.tx + 220, ey: this.ty + 20, speed: 0.065 },
+                    { sx: this.tx + 230, sy: this.ty - 130, ex: this.tx - 220, ey: this.ty + 40, speed: 0.07 },
+                    { sx: this.tx - 210, sy: this.ty + 65, ex: this.tx + 210, ey: this.ty - 110, speed: 0.075 },
+                    { sx: this.tx + 240, sy: this.ty + 20, ex: this.tx - 230, ey: this.ty - 80, speed: 0.075 },
+                    { sx: this.tx - 190, sy: this.ty - 150, ex: this.tx + 190, ey: this.ty + 65, speed: 0.08 },
+                    { sx: this.tx + 220, sy: this.ty - 30, ex: this.tx - 220, ey: this.ty - 30, speed: 0.085 },
+                    { sx: this.tx, sy: this.ty - 240, ex: this.tx, ey: FLOOR_Y - 15, speed: 0.06 }
+                ];
+            }
+
+            update() {
+                if (!this.active) return;
+
+                if (this.targetEntity && this.targetEntity.x) {
+                    this.tx = this.targetEntity.x;
+                }
+
+                const currentStrike = this.strikes[this.strikeIndex];
+                this.strikeProgress += currentStrike.speed;
+
+                const prevX = this.x;
+                const prevY = this.y;
+                this.x = currentStrike.sx + (currentStrike.ex - currentStrike.sx) * this.strikeProgress;
+                this.y = currentStrike.sy + (currentStrike.ey - currentStrike.sy) * this.strikeProgress;
+                this.angle = Math.atan2(this.y - prevY, this.x - prevX);
+
+                for (let i = 0; i < 4; i++) {
+                    spawnFireParticle(
+                        this.x + (Math.random() - 0.5) * 45,
+                        this.y + (Math.random() - 0.5) * 45,
+                        (Math.random() - 0.5) * 3,
+                        (Math.random() - 0.5) * 3,
+                        18
+                    );
+                }
+
+                if (!this.hasHitThisStrike && this.strikeProgress >= 0.5) {
+                    this.hasHitThisStrike = true;
+                    const isFinalStrike = this.strikeIndex === this.strikes.length - 1;
+                    const impactDir = currentStrike.ex >= currentStrike.sx ? 1 : -1;
+
+                    this.slashTrails.push({
+                        sx: currentStrike.sx,
+                        sy: currentStrike.sy,
+                        ex: currentStrike.ex,
+                        ey: currentStrike.ey,
+                        life: 24,
+                        maxLife: 24
+                    });
+
+                    screenShake = isFinalStrike ? 25 : 10;
+
+                    if (isFinalStrike) {
+                        if (this.targetEntity === targetDummy) {
+                            const finalDmg = Math.max(450, targetDummy.hp);
+                            hitTargetDummy(finalDmg, 0.55 * impactDir, true);
+                        } else if (this.targetEntity && this.targetEntity.alive) {
+                            const finalDmg = Math.max(450, this.targetEntity.hp);
+                            this.targetEntity.takeDamage(finalDmg, 16 * impactDir, true);
+                        }
+
+                        for (const enemy of enemies) {
+                            if (enemy !== this.targetEntity && enemy.alive && Math.abs(enemy.x - this.tx) < 180) {
+                                enemy.takeDamage(500, 12 * impactDir, true);
+                            }
+                        }
+
+                        for (let i = 0; i < 110; i++) {
+                            const c = Math.random() > 0.5 ? FIRE_RED : (Math.random() > 0.5 ? FIRE_ORANGE : FIRE_YELLOW);
+                            particles.push(new Particle(
+                                this.tx + (Math.random() - 0.5) * 70,
+                                FLOOR_Y - Math.random() * 210,
+                                (Math.random() - 0.5) * 10,
+                                -Math.random() * 14 - 3,
+                                Math.random() * 24 + 10,
+                                Math.random() * 45 + 20,
+                                c
+                            ));
+                        }
+                    } else {
+                        if (this.targetEntity === targetDummy) {
+                            const chunkDmg = Math.min(
+                                Math.max(1, targetDummy.hp - 350),
+                                360 + Math.floor(Math.random() * 45)
+                            );
+                            hitTargetDummy(chunkDm
