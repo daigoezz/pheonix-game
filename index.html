@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -582,8 +582,7 @@
     </div>
 
     <script>
-
-        (function () {
+    (function () {
         'use strict';
 
         // =========================================================================
@@ -695,7 +694,7 @@
         const keys = { left: false, right: false, guard: false, analogX: 0 };
 
         // =========================================================================
-        // 5 ARENA THEMES & 22 ELEMENTAL / MAGIC / OP BOSS POWERS
+        // 5 ARENA THEMES & 13 ELEMENTAL / GENSHIN / MAGIC RPG POWERS
         // =========================================================================
         const ARENA_THEMES = [
             {
@@ -1026,7 +1025,7 @@
                     osc.frequency.setValueAtTime(type === 'dragon' ? 190 : 320, now);
                     osc.frequency.exponentialRampToValueAtTime(type === 'dragon' ? 560 : 160, now + (type === 'dragon' ? 0.34 : 0.18));
                     gain.gain.setValueAtTime(0.18, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + (type === 'dragon' ? 0.36 : 0.2));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
                     osc.start(now); osc.stop(now + 0.38);
                 } else if (type === 'fusion' || type === 'magic') {
                     osc.type = 'triangle';
@@ -3502,7 +3501,7 @@
         }
 
         // =========================================================================
-        // ELEMENTAL SKIN & HAZARD BODY AURA EFFECTS (22 POWERS + HAZARD TRIGGER)
+        // ELEMENTAL SKIN & HAZARD BODY AURA EFFECTS (14 POWERS + HAZARD TRIGGER)
         // =========================================================================
         function drawSkinEffects(ctx, layer, headX, headY, neckX, neckY, hipX, hipY, pCfg, opts, isSkillState) {
             if (!pCfg && !opts.hazardActive) return;
@@ -6550,4 +6549,530 @@
             el.addEventListener('pointerdown', (e) => {
                 e.preventDefault();
                 initAudio();
-     
+                el.classList.add('pressed');
+                onTap();
+            });
+            const release = () => el.classList.remove('pressed');
+            el.addEventListener('pointerup', release);
+            el.addEventListener('pointercancel', release);
+            el.addEventListener('pointerleave', release);
+        }
+
+        // Virtual Analog Joystick Controller
+        const analogBase = document.getElementById('analogBase');
+        const analogKnob = document.getElementById('analogKnob');
+        let analogPointerId = null;
+        let analogJumped = false;
+
+        function updateAnalogStick(clientX, clientY) {
+            if (!analogBase || !analogKnob) return;
+            const rect = analogBase.getBoundingClientRect();
+            const cx = rect.left + rect.width * 0.5;
+            const cy = rect.top + rect.height * 0.5;
+            const maxR = rect.width * 0.36;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            analogKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            keys.analogX = clamp(dx / maxR, -1, 1);
+
+            if (dy < -maxR * 0.62) {
+                if (!analogJumped && player) {
+                    analogJumped = true;
+                    player.jump();
+                }
+            } else if (dy > -maxR * 0.3) {
+                analogJumped = false;
+            }
+        }
+
+        function resetAnalogStick() {
+            analogPointerId = null;
+            analogJumped = false;
+            keys.analogX = 0;
+            if (analogBase) analogBase.classList.remove('active');
+            if (analogKnob) analogKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        if (analogBase) {
+            analogBase.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                initAudio();
+                if (analogPointerId !== null) return;
+                analogPointerId = e.pointerId;
+                try { analogBase.setPointerCapture(e.pointerId); } catch (_) {}
+                analogBase.classList.add('active');
+                updateAnalogStick(e.clientX, e.clientY);
+            });
+
+            analogBase.addEventListener('pointermove', (e) => {
+                if (e.pointerId !== analogPointerId) return;
+                e.preventDefault();
+                updateAnalogStick(e.clientX, e.clientY);
+            });
+
+            const releaseAnalog = (e) => {
+                if (e.pointerId !== analogPointerId) return;
+                e.preventDefault();
+                resetAnalogStick();
+            };
+            analogBase.addEventListener('pointerup', releaseAnalog);
+            analogBase.addEventListener('pointercancel', releaseAnalog);
+        }
+
+        bindHoldButton('btnGuard', () => { keys.guard = true; }, () => { keys.guard = false; });
+        bindTapButton('btnHazard', () => player && player.activateHazardTrigger());
+
+        bindTapButton('btnAttack', () => player && player.basicAttack());
+        bindTapButton('btnDash',   () => {
+            if (!player) return;
+            const dashDir = Math.abs(keys.analogX) > 0.2
+                ? (keys.analogX > 0 ? 1 : -1)
+                : (keys.left ? -1 : (keys.right ? 1 : player.facing));
+            player.dash(dashDir);
+        });
+        bindTapButton('btnSkill1', () => player && player.useSkill(1, opponent));
+        bindTapButton('btnSkill2', () => player && player.useSkill(2, opponent));
+        bindTapButton('btnSkill3', () => player && player.useSkill(3, opponent));
+        bindTapButton('btnSkill4', () => player && player.useSkill(4, opponent));
+        bindTapButton('btnSkill5', () => player && player.useSkill(5, opponent));
+        bindTapButton('btnSkill6', () => player && player.useSkill(6, opponent));
+        bindTapButton('btnSkill7', () => player && player.useSkill(7, opponent));
+        bindTapButton('btnSkill8', () => player && player.useSkill(8, opponent));
+
+        // Keyboard Support
+        window.addEventListener('keydown', (e) => {
+            if (ui.optionsModal.classList.contains('open') || ui.powerModal.classList.contains('open')) {
+                if (e.key === 'Escape') {
+                    closeOptionsModal();
+                    ui.powerModal.classList.remove('open');
+                }
+                return;
+            }
+            if (e.repeat) return;
+            initAudio();
+            const k = e.key.toLowerCase();
+            if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+            else if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+            else if (k === 's' || e.key === 'ArrowDown') keys.guard = true;
+            else if (k === 'w' || e.key === 'ArrowUp' || e.code === 'Space') player && player.jump();
+            else if (k === 'h') player && player.activateHazardTrigger();
+            else if (k === 'j') player && player.basicAttack();
+            else if (k === 'l' || e.key === 'Shift') player && player.dash(keys.left ? -1 : (keys.right ? 1 : player.facing));
+            else if (k === '1') player && player.useSkill(1, opponent);
+            else if (k === '2') player && player.useSkill(2, opponent);
+            else if (k === '3') player && player.useSkill(3, opponent);
+            else if (k === '4') player && player.useSkill(4, opponent);
+            else if (k === '5') player && player.useSkill(5, opponent);
+            else if (k === '6') player && player.useSkill(6, opponent);
+            else if (k === '7') player && player.useSkill(7, opponent);
+            else if (k === '8') player && player.useSkill(8, opponent);
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+            else if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+            else if (k === 's' || e.key === 'ArrowDown') keys.guard = false;
+        });
+
+        function applyPowerTheme() {
+            const p = POWER_CATALOG[playerPower] || POWER_CATALOG.FIRE;
+            const isWater = playerPower === 'WATER';
+            const isFusion = playerPower === 'FUSION';
+            const isCustomMagic = !isWater && !isFusion && playerPower !== 'FIRE';
+
+            ui.btnPower.textContent = `${p.icon} ${p.short}`;
+            ui.btnPower.className = `top-pill px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-gradient-to-r ${p.btnGrad} hover:brightness-110 border border-white/50 text-[10px] sm:text-xs font-bold text-white shadow-lg active:scale-95 transition`;
+
+            ui.p1Name.textContent = p.name;
+            ui.p1Name.style.color = p.glow;
+            ui.p1HpFrame.style.borderColor = p.primary;
+            ui.p1HpBar.className = `h-full rounded-full bg-gradient-to-r ${p.hpGrad} transition-all duration-100`;
+
+            [ui.btnSkill1, ui.btnSkill2, ui.btnSkill3, ui.btnSkill4, ui.btnSkill5, ui.btnSkill6, ui.btnSkill7, ui.btnSkill8].forEach((btn, i) => {
+                btn.classList.toggle('water-theme', isWater);
+                btn.classList.toggle('fusion-theme', isFusion);
+                if (isCustomMagic) {
+                    btn.style.borderColor = p.primary;
+                    btn.style.background = `linear-gradient(145deg, ${p.secondary}dd, rgba(12, 12, 20, 0.96))`;
+                } else {
+                    btn.style.borderColor = '';
+                    btn.style.background = '';
+                }
+                ui.skillLabels[i].textContent = p.labels[i];
+                ui.skillLabels[i].style.color = isCustomMagic ? p.glow : '';
+                ui.skillIcons[i].style.color = isCustomMagic ? p.primary : '';
+            });
+        }
+
+        function buildPowerGrid() {
+            if (!ui.powerGrid) return;
+            ui.powerGrid.innerHTML = '';
+            POWER_KEYS.forEach(key => {
+                const p = POWER_CATALOG[key];
+                const active = key === playerPower;
+                const card = document.createElement('button');
+                card.className = `power-card text-left p-2.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border ${active ? 'border-yellow-300 ring-2 ring-yellow-300/40' : 'border-white/15'} flex items-center gap-2.5 shadow-md`;
+                card.innerHTML = `
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br ${p.btnGrad} flex items-center justify-center text-lg shrink-0 shadow">${p.icon}</div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-black text-white truncate">${p.short}</div>
+                        <div class="text-[9.5px] font-bold text-amber-200/90 truncate">⚔️ ${p.weaponName}</div>
+                        <div class="text-[9px] font-semibold text-white/55 truncate">${p.tag}</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    initAudio();
+                    playerPower = key;
+                    applyPowerTheme();
+                    ui.powerModal.classList.remove('open');
+                    if (player) {
+                        const isOPPower = key === 'DEMON' || key === 'ANGEL' || key === 'REAPER';
+                        const newMaxHp = isOPPower ? 1500 : 1000;
+                        const hpRatio = clamp(player.hp / Math.max(1, player.maxHp), 0.1, 1);
+                        player.maxHp = newMaxHp;
+                        player.hp = isOPPower ? newMaxHp : Math.round(newMaxHp * hpRatio);
+                        player.cd = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, dash: 0, hazard: player.cd.hazard || 0 };
+                        if (key === 'FUSION') {
+                            playSound('fusion');
+                            spawnFusionBurst(player.x, player.y - 45, 28, 0);
+                        } else if (key === 'WATER') {
+                            playSound('water');
+                            spawnWaterSplash(player.x, player.y - 45, 22, 0);
+                        } else if (key === 'FIRE') {
+                            playSound('fire');
+                            spawnFlameBurst(player.x, player.y - 45, 22, 0);
+                        } else if (key === 'DEMON') {
+                            playSound('hazard');
+                            screenShake = Math.max(screenShake, 14);
+                            spawnMagicBurst(player.x, player.y - 48, ['#09090b', '#7f1d1d', '#ef4444', '#fca5a5'], 36, 0);
+                            shockwaves.push({ x: player.x, y: player.y - 48, r: 12, maxR: 160, color: '#ef4444', alpha: 1 });
+                        } else if (key === 'ANGEL') {
+                            playSound('victory');
+                            screenShake = Math.max(screenShake, 14);
+                            spawnMagicBurst(player.x, player.y - 48, ['#ffffff', '#fef08a', '#fde047', '#38bdf8'], 38, 0);
+                            shockwaves.push({ x: player.x, y: player.y - 48, r: 12, maxR: 165, color: '#fde047', alpha: 1 });
+                        } else if (key === 'REAPER') {
+                            playSound('hazard');
+                            screenShake = Math.max(screenShake, 14);
+                            spawnMagicBurst(player.x, player.y - 48, ['#09090b', '#134e4a', '#14b8a6', '#99f6e4'], 38, 0);
+                            shockwaves.push({ x: player.x, y: player.y - 48, r: 12, maxR: 165, color: '#14b8a6', alpha: 1 });
+                        } else {
+                            playSound('magic');
+                            spawnMagicBurst(player.x, player.y - 45, ['#ffffff', p.glow, p.primary, p.secondary], 26, 0);
+                        }
+                        showBanner(`${p.name} EQUIPPED!`, 1.1);
+                    }
+                    buildPowerGrid();
+                });
+                ui.powerGrid.appendChild(card);
+            });
+        }
+
+        ui.btnPower.addEventListener('click', () => {
+            initAudio();
+            buildPowerGrid();
+            ui.powerModal.classList.add('open');
+        });
+
+        ui.btnClosePower.addEventListener('click', () => {
+            ui.powerModal.classList.remove('open');
+        });
+
+        ui.powerModal.addEventListener('click', (e) => {
+            if (e.target === ui.powerModal) ui.powerModal.classList.remove('open');
+        });
+
+        // =========================================================================
+        // PASSWORD-PROTECTED BIG OPTIONS UI (Password: 26.06.11)
+        // =========================================================================
+        const OPTIONS_PASSWORD = '26.06.11';
+        const DUMMY_HP_PRESETS = [1000, 2500, 5000, 10000];
+
+        function applyCustomDummyHp(rawVal, announce = true) {
+            const parsed = Math.round(Number(rawVal));
+            if (!Number.isFinite(parsed)) return;
+            dummyMaxHp = clamp(parsed, 100, 10000);
+            if (opponent && opponent.isDummy) {
+                opponent.maxHp = dummyMaxHp;
+                opponent.hp = dummyMaxHp;
+            }
+            syncOptionsUI();
+            if (announce) {
+                showBanner(`🎯 DUMMY HP: ${dummyMaxHp.toLocaleString()} HP!`, 0.95);
+            }
+        }
+
+        function syncOptionsUI() {
+            if (!ui.optCdToggle) return;
+            // Cooldown Button State
+            ui.optCdToggle.textContent = noCooldowns ? '⚡ COOLDOWNS: OFF (FREE SPAM)' : '⚡ COOLDOWNS: ON (NORMAL)';
+            ui.optCdToggle.className = noCooldowns
+                ? 'w-full py-2.5 px-3 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-200/80 text-xs font-black text-white shadow-md transition active:scale-95'
+                : 'w-full py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-emerald-400/50 text-xs font-black text-emerald-200 transition active:scale-95';
+
+            // Dummy vs PvP Buttons
+            const isDummy = gameMode === 'DUMMY';
+            ui.optModeDummy.className = isDummy
+                ? 'py-2.5 px-2 rounded-xl bg-sky-600 border border-sky-200 text-xs font-black text-white shadow-md transition active:scale-95'
+                : 'py-2.5 px-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-xs font-bold text-white/75 transition active:scale-95';
+            ui.optModePvp.className = !isDummy
+                ? 'py-2.5 px-2 rounded-xl bg-rose-600 border border-rose-200 text-xs font-black text-white shadow-md transition active:scale-95'
+                : 'py-2.5 px-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-xs font-bold text-white/75 transition active:scale-95';
+
+            // Custom Dummy HP Controls & Presets (100 - 10,000)
+            if (ui.optDummyHpLabel) {
+                ui.optDummyHpLabel.textContent = `${dummyMaxHp.toLocaleString()} HP`;
+                ui.optDummyHpRange.value = String(dummyMaxHp);
+                if (document.activeElement !== ui.optDummyHpInput) {
+                    ui.optDummyHpInput.value = String(dummyMaxHp);
+                }
+                ui.optDummyPresets.innerHTML = '';
+                DUMMY_HP_PRESETS.forEach((hpVal) => {
+                    const active = dummyMaxHp === hpVal;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = active
+                        ? 'py-1.5 px-2 rounded-xl bg-amber-500/25 border-2 border-amber-300 text-[11px] font-black text-amber-200 shadow transition active:scale-95'
+                        : 'py-1.5 px-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-white/15 text-[11px] font-bold text-white/80 transition active:scale-95';
+                    btn.textContent = hpVal.toLocaleString();
+                    btn.addEventListener('click', () => {
+                        initAudio();
+                        applyCustomDummyHp(hpVal, true);
+                    });
+                    ui.optDummyPresets.appendChild(btn);
+                });
+            }
+
+            // 5 Arena Background Cards
+            ui.optMapGrid.innerHTML = '';
+            ARENA_THEMES.forEach((t, idx) => {
+                const active = idx === currentThemeIdx;
+                const b = document.createElement('button');
+                b.className = active
+                    ? 'py-2 px-2 rounded-xl bg-amber-500/25 border-2 border-amber-300 text-xs font-black text-amber-200 shadow transition active:scale-95'
+                    : 'py-2 px-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-white/15 text-xs font-bold text-white/80 transition active:scale-95';
+                b.textContent = t.label;
+                b.addEventListener('click', () => {
+                    initAudio();
+                    currentThemeIdx = idx;
+                    syncOptionsUI();
+                    showBanner(`ARENA: ${t.label}`, 0.9);
+                });
+                ui.optMapGrid.appendChild(b);
+            });
+
+            // PvP AI Level 1-10 Grid
+            const curCfg = getAiConfig(aiLevel);
+            const curIcon = curCfg.power === 'FUSION' ? '☯️' : (curCfg.power === 'WATER' ? '🌊' : '🔥');
+            ui.optAiSummary.textContent = `${curIcon} LV.${curCfg.level} ${curCfg.title} • ${curCfg.maxHp} HP`;
+
+            ui.optLevelGrid.innerHTML = '';
+            for (let lv = 1; lv <= 10; lv++) {
+                const c = getAiConfig(lv);
+                const active = lv === aiLevel && gameMode === 'PVP';
+                const pIcon = c.power === 'FUSION' ? '☯️' : (c.power === 'WATER' ? '🌊' : '🔥');
+                const b = document.createElement('button');
+                b.className = active
+                    ? 'py-2 px-1.5 rounded-xl bg-gradient-to-br from-purple-600 to-fuchsia-600 border-2 border-yellow-300 text-white shadow-md flex flex-col items-center transition active:scale-95'
+                    : 'py-2 px-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-white/15 text-white/85 flex flex-col items-center transition active:scale-95';
+                b.innerHTML = `<span class="text-xs font-black">${lv === 10 ? '💀' : pIcon} LV.${lv}</span><span class="text-[9px] text-white/70 truncate max-w-full">${c.title}</span>`;
+                b.addEventListener('click', () => {
+                    initAudio();
+                    aiLevel = lv;
+                    gameMode = 'PVP';
+                    resetArena();
+                    showBanner(`${pIcon} AI LEVEL ${lv}: ${c.title} (${c.maxHp} HP)`, 1.1);
+                });
+                ui.optLevelGrid.appendChild(b);
+            }
+        }
+
+        function openOptionsModal() {
+            initAudio();
+            // Always require password when opening the Options Menu
+            ui.passGate.classList.remove('hidden');
+            ui.optionsPanel.classList.add('hidden');
+            ui.optionsTitle.textContent = '🔒 ARENA OPTIONS';
+            ui.optionsSubtitle.textContent = 'Enter password to unlock Cooldown, Background, Dummy & AI Level controls.';
+            ui.passInput.value = '';
+            ui.passError.textContent = '';
+            ui.optionsModal.classList.add('open');
+            setTimeout(() => ui.passInput.focus(), 120);
+        }
+
+        function closeOptionsModal() {
+            ui.optionsModal.classList.remove('open');
+            ui.passInput.blur();
+        }
+
+        function tryUnlockOptions() {
+            initAudio();
+            if (ui.passInput.value.trim() === OPTIONS_PASSWORD) {
+                playSound('victory');
+                ui.passGate.classList.add('hidden');
+                ui.optionsPanel.classList.remove('hidden');
+                ui.optionsTitle.textContent = '🔓 ARENA OPTIONS UNLOCKED';
+                ui.optionsSubtitle.textContent = 'Customize Cooldowns, Arena Background, Battle Mode & AI Level.';
+                ui.passError.textContent = '';
+                syncOptionsUI();
+            } else {
+                playSound('block');
+                ui.passError.textContent = '❌ Wrong password! Try again.';
+                ui.passInputWrap.classList.remove('shake-error');
+                void ui.passInputWrap.offsetWidth;
+                ui.passInputWrap.classList.add('shake-error');
+            }
+        }
+
+        ui.btnOptions.addEventListener('click', openOptionsModal);
+        ui.btnCloseOptions.addEventListener('click', closeOptionsModal);
+        ui.optionsModal.addEventListener('click', (e) => {
+            if (e.target === ui.optionsModal) closeOptionsModal();
+        });
+        ui.btnUnlockOptions.addEventListener('click', tryUnlockOptions);
+
+        ['pointerdown', 'touchstart', 'click'].forEach((evt) => {
+            ui.passInput.addEventListener(evt, (e) => {
+                e.stopPropagation();
+                ui.passInput.focus();
+            });
+        });
+
+        ui.passInput.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                tryUnlockOptions();
+            }
+        });
+
+        ui.passInput.addEventListener('input', () => {
+            ui.passError.textContent = '';
+            if (ui.passInput.value.trim() === OPTIONS_PASSWORD) {
+                setTimeout(tryUnlockOptions, 90);
+            }
+        });
+
+        document.querySelectorAll('.pass-key').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                initAudio();
+                const key = btn.getAttribute('data-key');
+                if (key === 'BACK') {
+                    ui.passInput.value = ui.passInput.value.slice(0, -1);
+                } else if (ui.passInput.value.length < 16) {
+                    ui.passInput.value += key;
+                }
+                ui.passError.textContent = '';
+                if (ui.passInput.value.trim() === OPTIONS_PASSWORD) {
+                    setTimeout(tryUnlockOptions, 90);
+                }
+            });
+        });
+
+        ui.optCdToggle.addEventListener('click', () => {
+            initAudio();
+            noCooldowns = !noCooldowns;
+            syncOptionsUI();
+            showBanner(noCooldowns ? '⚡ FREE SKILL SPAM ON!' : 'COOLDOWNS ENABLED', 0.9);
+        });
+
+        ui.optModeDummy.addEventListener('click', () => {
+            initAudio();
+            gameMode = 'DUMMY';
+            resetArena();
+            showBanner('🎯 TRAINING DUMMY MODE', 1.0);
+        });
+
+        ui.optModePvp.addEventListener('click', () => {
+            initAudio();
+            gameMode = 'PVP';
+            resetArena();
+            const cfg = getAiConfig(aiLevel);
+            showBanner(`⚔️ PVP AI LV.${cfg.level}: ${cfg.title}!`, 1.0);
+        });
+
+        // Custom Dummy HP Slider, Number Box & Set Button
+        if (ui.optDummyHpRange && ui.optDummyHpInput && ui.btnApplyDummyHp) {
+            ui.optDummyHpRange.addEventListener('input', () => {
+                applyCustomDummyHp(ui.optDummyHpRange.value, false);
+            });
+            ui.optDummyHpRange.addEventListener('change', () => {
+                initAudio();
+                applyCustomDummyHp(ui.optDummyHpRange.value, true);
+            });
+            ['pointerdown', 'touchstart', 'click'].forEach((evt) => {
+                ui.optDummyHpInput.addEventListener(evt, (e) => {
+                    e.stopPropagation();
+                    ui.optDummyHpInput.focus();
+                });
+            });
+            ui.optDummyHpInput.addEventListener('keydown', (e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    initAudio();
+                    applyCustomDummyHp(ui.optDummyHpInput.value, true);
+                    ui.optDummyHpInput.blur();
+                }
+            });
+            ui.btnApplyDummyHp.addEventListener('click', () => {
+                initAudio();
+                applyCustomDummyHp(ui.optDummyHpInput.value, true);
+            });
+        }
+
+        ui.btnReset.addEventListener('click', () => {
+            initAudio();
+            resetArena();
+            showBanner('ARENA RESET!', 0.8);
+        });
+
+        ui.btnNotifNext.addEventListener('click', () => {
+            initAudio();
+            if (aiLevel < 10) aiLevel++;
+            gameMode = 'PVP';
+            resetArena();
+            const cfg = getAiConfig(aiLevel);
+            const pIcon = cfg.power === 'FUSION' ? '☯️' : (cfg.power === 'WATER' ? '🌊' : '🔥');
+            showBanner(`${pIcon} AI LEVEL ${cfg.level}: ${cfg.title}!`, 1.15);
+        });
+
+        ui.btnNotifRematch.addEventListener('click', () => {
+            initAudio();
+            resetArena();
+            showBanner('⚔️ REMATCH!', 0.9);
+        });
+
+        ui.btnFullscreen.addEventListener('click', () => {
+            initAudio();
+            try {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen();
+                } else {
+                    document.exitFullscreen();
+                }
+            } catch (_) {}
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 150));
+
+        window.onload = function () {
+            resizeCanvas();
+            applyPowerTheme();
+            resetArena();
+            showBanner('🔥 READY TO FIGHT!', 1.1);
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>
